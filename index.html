@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Glyphward</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#03050b">
+<link rel="stylesheet" href="/static/game/css/game.css?v=1795981123">
+<script>window.__BUILD = "1795981123";</script>
+<script type="importmap">{"imports": {"/static/game/js/i18n.js": "/static/game/js/i18n.js?v=1795981123", "/static/game/js/i18n_ar.js": "/static/game/js/i18n_ar.js?v=1795981123", "/static/game/js/main.js": "/static/game/js/main.js?v=1795981123", "/static/game/js/ui/ring.js": "/static/game/js/ui/ring.js?v=1795981123", "/static/game/js/ui/puzzle.js": "/static/game/js/ui/puzzle.js?v=1795981123", "/static/game/js/ui/menus.js": "/static/game/js/ui/menus.js?v=1795981123", "/static/game/js/ui/touch.js": "/static/game/js/ui/touch.js?v=1795981123", "/static/game/js/render/boss.js": "/static/game/js/render/boss.js?v=1795981123", "/static/game/js/render/knight.js": "/static/game/js/render/knight.js?v=1795981123", "/static/game/js/render/palette.js": "/static/game/js/render/palette.js?v=1795981123", "/static/game/js/render/hud.js": "/static/game/js/render/hud.js?v=1795981123", "/static/game/js/render/wardenSprite.js": "/static/game/js/render/wardenSprite.js?v=1795981123", "/static/game/js/render/knightSprite.js": "/static/game/js/render/knightSprite.js?v=1795981123", "/static/game/js/render/world.js": "/static/game/js/render/world.js?v=1795981123", "/static/game/js/render/themes.js": "/static/game/js/render/themes.js?v=1795981123", "/static/game/js/entities/cipherBoss.js": "/static/game/js/entities/cipherBoss.js?v=1795981123", "/static/game/js/entities/enemies.js": "/static/game/js/entities/enemies.js?v=1795981123", "/static/game/js/entities/caesarBoss.js": "/static/game/js/entities/caesarBoss.js?v=1795981123", "/static/game/js/entities/player.js": "/static/game/js/entities/player.js?v=1795981123", "/static/game/js/game/game.js": "/static/game/js/game/game.js?v=1795981123", "/static/game/js/game/missions.js": "/static/game/js/game/missions.js?v=1795981123", "/static/game/js/game/level.js": "/static/game/js/game/level.js?v=1795981123", "/static/game/js/game/api.js": "/static/game/js/game/api.js?v=1795981123", "/static/game/js/engine/view.js": "/static/game/js/engine/view.js?v=1795981123", "/static/game/js/engine/timeline.js": "/static/game/js/engine/timeline.js?v=1795981123", "/static/game/js/engine/tilemap.js": "/static/game/js/engine/tilemap.js?v=1795981123", "/static/game/js/engine/rng.js": "/static/game/js/engine/rng.js?v=1795981123", "/static/game/js/engine/particles.js": "/static/game/js/engine/particles.js?v=1795981123", "/static/game/js/engine/input.js": "/static/game/js/engine/input.js?v=1795981123", "/static/game/js/engine/audio.js": "/static/game/js/engine/audio.js?v=1795981123", "/static/game/js/engine/camera.js": "/static/game/js/engine/camera.js?v=1795981123", "/static/game/js/engine/physics.js": "/static/game/js/engine/physics.js?v=1795981123", "/static/game/js/world/region1.js": "/static/game/js/world/region1.js?v=1795981123", "/static/game/js/world/regions.js": "/static/game/js/world/regions.js?v=1795981123", "/static/game/js/world/region2.js": "/static/game/js/world/region2.js?v=1795981123", "/static/game/js/world/dialogue.js": "/static/game/js/world/dialogue.js?v=1795981123", "/static/game/js/combat/rules.js": "/static/game/js/combat/rules.js?v=1795981123", "/static/game/js/combat/strikeOps.js": "/static/game/js/combat/strikeOps.js?v=1795981123", "/static/game/js/combat/abilities.js": "/static/game/js/combat/abilities.js?v=1795981123"}}</script>
+</head>
+<body data-has-save="0" data-sprite-base="/static/game/sprites/knight/" data-warden-sprite-base="/static/game/sprites/warden/" data-algol-sprite-base="/static/game/sprites/algol/">
+<div id="stage">
+  <canvas id="game" width="960" height="540" tabindex="0"></canvas>
+
+  <div id="title" class="screen">
+    <h1>GLYPHWARD</h1>
+    <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en">English</button><button type="button" data-lang="ar">العربية</button></div>
+    <p class="tag">A cryptography adventure</p>
+    <div class="menu">
+      <button id="btn-continue" hidden>Continue</button>
+      <button id="btn-new">New Game</button>
+      <button id="btn-controls">Controls</button>
+    </div>
+    <p class="fine">The Gilded Zij &mdash; four regions, four guardians, one cipher sovereign.</p>
+  </div>
+
+  <div id="pause" class="screen" hidden>
+    <h2>Paused</h2>
+    <div id="pause-progress" class="panel"></div>
+    <div class="menu">
+      <button id="btn-resume">Resume</button>
+      <button id="btn-pause-controls">Controls</button>
+      <label class="vol">Volume <input id="vol" type="range" min="0" max="100" value="60"></label>
+      <button id="btn-mute">Mute</button>
+      <button id="lang-toggle" type="button">العربية</button>
+      <button id="btn-quit">Quit to title</button>
+    </div>
+  </div>
+
+  <div id="controls" class="screen" hidden>
+    <h2>Controls</h2>
+    <table id="controls-table"></table>
+    <div class="menu"><button id="btn-controls-close">Back</button></div>
+  </div>
+
+  <div id="dialog" class="screen" hidden>
+    <div class="panel dialog-card">
+      <h3 id="dialog-title"></h3>
+      <p id="dialog-text"></p>
+      <button id="dialog-close">Close (E)</button>
+    </div>
+  </div>
+
+  <div id="puzzle" class="screen" hidden></div>
+
+  <div id="ending" class="screen" hidden>
+    <h2 id="ending-title">Region Complete</h2>
+    <div id="ending-body" class="panel"></div>
+    <div class="menu"><button id="btn-ending-next" class="primary" hidden>Continue</button><button id="btn-ending-back">Keep exploring</button><button id="btn-ending-title">Title screen</button></div>
+  </div>
+
+  <div id="toast-error" hidden></div>
+</div>
+<div id="touch" hidden aria-hidden="true"></div>
+<div id="rotate" hidden><div>↻<p>Rotate your phone to landscape to play</p></div></div>
+<pre id="fatal-error" hidden style="position:fixed;left:0;top:0;z-index:99;max-width:100vw;margin:0;padding:6px 8px;background:rgba(120,0,0,.85);color:#fff;font:11px/1.3 monospace;white-space:pre-wrap;pointer-events:none"></pre>
+<script type="module" src="/static/game/js/main.js?v=1795981123"></script>
+</body>
+</html>

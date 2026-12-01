@@ -1,0 +1,129 @@
+{
+  "standingHeight": 300.0,
+  "storeScale": 0.118,
+  "clips": {
+    "idle": {
+      "file": "hero_idle.webp",
+      "frames": 56,
+      "cols": 24,
+      "fw": 260,
+      "fh": 306,
+      "pivot": [
+        156.36,
+        302.63
+      ],
+      "loop": true,
+      "fps": 12
+    },
+    "walk": {
+      "file": "hero_walk.webp",
+      "frames": 42,
+      "cols": 24,
+      "fw": 303,
+      "fh": 311,
+      "pivot": [
+        161.18,
+        307.89
+      ],
+      "loop": true,
+      "fps": 24,
+      "phaseScale": 1.6
+    },
+    "run": {
+      "file": "hero_run.webp",
+      "frames": 16,
+      "cols": 16,
+      "fw": 367,
+      "fh": 263,
+      "pivot": [
+        154.39,
+        258.77
+      ],
+      "loop": true,
+      "fps": 24,
+      "phaseScale": 0.45
+    },
+    "jump": {
+      "file": "hero_jump3.webp",
+      "frames": 24,
+      "cols": 24,
+      "fw": 493,
+      "fh": 313,
+      "pivot": [
+        158.22,
+        308.51
+      ],
+      "loop": false,
+      "marks": {
+        "rise": [
+          4,
+          9
+        ],
+        "apex": [
+          9,
+          11
+        ],
+        "fall": [
+          11,
+          18
+        ],
+        "land": [
+          18,
+          23
+        ]
+      }
+    },
+    "slash": {
+      "file": "hero_slash5.webp",
+      "frames": 24,
+      "cols": 24,
+      "fw": 444,
+      "fh": 349,
+      "pivot": [
+        161.05,
+        261.81
+      ],
+      "loop": false,
+      "marks": {
+        "windup": [
+          0,
+          2
+        ],
+        "active": [
+          4,
+          10
+        ],
+        "recovery": [
+          12,
+          23
+        ]
+      }
+    },
+    "hit": {
+      "file": "hero_hit.webp",
+      "frames": 24,
+      "cols": 24,
+      "fw": 382,
+      "fh": 314,
+      "pivot": [
+        191.45,
+        310.09
+      ],
+      "loop": false,
+      "fps": 30
+    },
+    "death": {
+      "file": "hero_death.webp",
+      "frames": 24,
+      "cols": 24,
+      "fw": 489,
+      "fh": 287,
+      "pivot": [
+        211.62,
+        278.95
+      ],
+      "loop": false,
+      "fps": 30
+    }
+  }
+}

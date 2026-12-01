@@ -1,0 +1,119 @@
+{
+ "storeHeight": 300,
+ "pivot": [
+  260.0,
+  380
+ ],
+ "clips": {
+  "idle": {
+   "file": "idle_vid38.webp",
+   "frames": 38,
+   "fw": 180,
+   "fh": 375,
+   "loop": true,
+   "fps": 24,
+   "pivot": [
+    58.97,
+    370.65
+   ]
+  },
+  "telegraph": {
+   "file": "telegraph_vid37.webp",
+   "frames": 37,
+   "fw": 436,
+   "fh": 424,
+   "loop": false,
+   "fps": 40,
+   "pivot": [
+    206.43,
+    421.26
+   ],
+   "scale": 0.88
+  },
+  "strike": {
+   "file": "strike_v2.webp",
+   "frames": 24,
+   "fw": 360,
+   "fh": 329,
+   "loop": false,
+   "fps": 24,
+   "pivot": [
+    228.95,
+    325.22
+   ]
+  },
+  "recover": {
+   "file": "recover_v2.webp",
+   "frames": 24,
+   "fw": 266,
+   "fh": 316,
+   "loop": false,
+   "fps": 20,
+   "pivot": [
+    185.45,
+    312.09
+   ]
+  },
+  "stagger": {
+   "file": "stagger_v2.webp",
+   "frames": 16,
+   "fw": 290,
+   "fh": 333,
+   "loop": false,
+   "fps": 16,
+   "pivot": [
+    216.39,
+    329.26
+   ]
+  },
+  "hit": {
+   "file": "hit_v2.webp",
+   "frames": 12,
+   "fw": 330,
+   "fh": 312,
+   "loop": false,
+   "fps": 60,
+   "pivot": [
+    239.12,
+    308.05
+   ]
+  },
+  "exposed": {
+   "file": "exposed_v2.webp",
+   "frames": 62,
+   "fw": 200,
+   "fh": 268,
+   "loop": true,
+   "fps": 24,
+   "pivot": [
+    128.52,
+    263.61
+   ]
+  },
+  "death": {
+   "file": "death_v2.webp",
+   "frames": 24,
+   "fw": 489,
+   "fh": 280,
+   "loop": false,
+   "fps": 24,
+   "pivot": [
+    144.18,
+    275.73
+   ]
+  },
+  "walk": {
+   "file": "walk_vid23.webp",
+   "frames": 23,
+   "fw": 208,
+   "fh": 327,
+   "loop": true,
+   "fps": 24,
+   "stride": 83,
+   "pivot": [
+    106.22,
+    322.35
+   ]
+  }
+ }
+}
