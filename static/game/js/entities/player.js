@@ -1,3 +1,4 @@
+import { fx } from '../engine/fx.js';
 import { moveEntity, approach } from '../engine/physics.js';
 import { clampHealth, swordDamage, swordHitbox } from '../combat/rules.js';
 
@@ -35,7 +36,7 @@ export class Player {
     this.invuln = this.cfg.iframes; this.hurtT = 0.28; this.hitAnimT = 0.46;
     const dir = Math.sign(this.cx - fromX) || -this.facing;
     this.vx = dir * this.cfg.knockback; this.vy = -260; this.swing = null;
-    env.audio.sfx('hurt'); env.camera.shake(7, 0.25);
+    env.audio.sfx('hurt'); env.camera.shake(7, 0.25); fx.hitStop(0.09);
     env.particles.burst(this.cx, this.cy, 10, { color: '#e8dcc0', speed: 200, life: 0.5 });
     if (this.hp <= 0) this.die(env);
     return true;

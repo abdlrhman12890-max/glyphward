@@ -148,7 +148,7 @@ export class PuzzleOverlay {
     if (input) input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
     this.shell(puzzle,
       h('div', { class: 'stage-tag' }, `Stage ${stage.index + 1} of ${stage.total} \u00b7 ${stage.title}`),
-      h('p', { class: 'prompt' }, stage.prompt), stage.clue.filter((b) => !(gridEl && b.type === 'square')).map(clueBlock), optionsEl, gridEl, input,
+      h('p', { class: 'prompt' }, stage.prompt), h('div', { class: 'clue-col' }, stage.clue.filter((b) => !(gridEl && b.type === 'square')).map(clueBlock)), optionsEl, gridEl, input,
       strikeBtn ? h('div', { class: 'row' }, strikeBtn, h('span', { class: 'or' }, 'or type it:')) : null,
       h('div', { class: 'row' }, submitBtn, hintBtn, h('button', { type: 'button', class: 'ghost', onclick: () => this.close() }, 'Leave')), feedback, hintBox);
     if (input) input.focus();

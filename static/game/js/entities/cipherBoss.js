@@ -139,6 +139,7 @@ export class CipherBoss {
         if (lvl > this.damageLevel) { this.damageLevel = lvl; this.emit('escalate', { level: lvl }); }
       }
     }
+    if (this.brain) this.brain.frame(dt, player);   // agent.js mode 1: the adaptive mind watches the fight
     this.ring += dt * this.spin;
     if (this.form === 'hover') this.targetY = this.hoverTarget();
     this.updateOrbs(dt, player);
@@ -178,6 +179,15 @@ export class CipherBoss {
 
   doIdle(dt, player) {
     this.setForm('hover'); this.spin = 0.6; this.rays = null; if (!this.cfg.walk) this.walkK = 0;
+    if (this.controller) {   // agent.js mode 2: a human drives the guardian
+      const sp = (this.cfg.walk ? this.cfg.walk.speed[this.phase - 1] : 120);
+      const dir = this.controller.axis || Math.sign(player.cx - this.x || 1) * 0.35;   // stalk slowly when untouched
+      this.x = clamp(this.x + dir * sp * dt, this.arena.x0 + 60, this.arena.x0 + this.arena.width - 60);
+      this.walkK = this.controller.axis ? 1 : 0.3;
+      if (this.phase2Pending && this.stateT >= this.cfg.idle_time[this.phase - 1]) { this.startTransition(); return; }
+      if (this.controller.queued) this.chooseAttack(player);   // attacks only on the human's command
+      return;
+    }
     const w = this.cfg.walk;      // Algol strides: closes to a mid-range band around the player, retreats if crowded, never stands still
     let dx;
     if (w) {
@@ -216,7 +226,14 @@ export class CipherBoss {
 
   chooseAttack(player) {
     const kinds = (this.cfg.attacks || ['slam', 'volley', 'cascade']).filter((k) => k !== this.lastAttack);
-    const kind = this.rng.pick(kinds);
+    let kind;
+    if (this.controller) {                       // agent.js mode 2: the human picks the move
+      const cmd = this.controller.consumeCommand();
+      kind = cmd && kinds.includes(cmd) ? cmd : null;
+      if (!kind) return;                         // unknown or just-used move: hold position instead of attacking
+    } else if (this.brain) {                     // agent.js mode 1: the adaptive mind picks the move
+      kind = this.brain.pick(kinds, player, this.arena);
+    } else kind = this.rng.pick(kinds);
     this.lastAttack = kind;
     const a = this.arena, c = this.cfg;
     this.state = 'telegraph'; this.stateT = 0; this.emit('telegraph');
@@ -304,7 +321,7 @@ export class CipherBoss {
     if (at.kind === 'spiral' && this.rays) this.rays.angle += at.dir * 40 * dt;
     if (at.kind === 'hammer') {
       this.targetY = this.arena.ceilY + 70;
-      if (this.stateT < at.tele - 0.4) { this.x = clamp(this.x + clamp(player.cx - this.x, -1, 1) * 330 * dt, this.arena.x0 + 60, this.arena.x0 + this.arena.width - 60); at.lockX = this.x; }
+      if (this.stateT < at.tele - 0.7) { this.x = clamp(this.x + clamp(player.cx - this.x, -1, 1) * 330 * dt, this.arena.x0 + 60, this.arena.x0 + this.arena.width - 60); at.lockX = this.x; }
       else at.locked = true;
     }
     if (this.stateT >= at.tele) {
@@ -515,3 +532,4 @@ export class CipherBoss {
     this.columns = this.columns.filter((k) => !k.dead);
   }
 }
+

@@ -1,0 +1,81 @@
+{
+ "storeHeight": 300,
+ "pivot": [
+  170.0,
+  322
+ ],
+ "clips": {
+  "idle": {
+   "file": "idle.webp",
+   "frames": 2,
+   "fw": 340,
+   "fh": 330,
+   "loop": true,
+   "fps": 3
+  },
+  "telegraph": {
+   "file": "telegraph.webp",
+   "frames": 3,
+   "fw": 340,
+   "fh": 330,
+   "loop": false,
+   "fps": 12
+  },
+  "strike": {
+   "file": "strike.webp",
+   "frames": 4,
+   "fw": 340,
+   "fh": 330,
+   "loop": false,
+   "fps": 14
+  },
+  "recover": {
+   "file": "recover.webp",
+   "frames": 3,
+   "fw": 340,
+   "fh": 330,
+   "loop": false,
+   "fps": 10
+  },
+  "stagger": {
+   "file": "stagger.webp",
+   "frames": 3,
+   "fw": 340,
+   "fh": 330,
+   "loop": false,
+   "fps": 10
+  },
+  "hit": {
+   "file": "hit.webp",
+   "frames": 2,
+   "fw": 340,
+   "fh": 330,
+   "loop": false,
+   "fps": 10
+  },
+  "exposed": {
+   "file": "exposed.webp",
+   "frames": 2,
+   "fw": 340,
+   "fh": 330,
+   "loop": true,
+   "fps": 4
+  },
+  "death": {
+   "file": "death.webp",
+   "frames": 4,
+   "fw": 340,
+   "fh": 330,
+   "loop": false,
+   "fps": 8
+  },
+  "intro": {
+   "file": "intro.webp",
+   "frames": 2,
+   "fw": 340,
+   "fh": 330,
+   "loop": false,
+   "fps": 4
+  }
+ }
+}

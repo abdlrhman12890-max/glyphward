@@ -28,7 +28,7 @@ export class Particles {
     this.list = this.list.filter((p) => p.life > 0);
   }
   draw(ctx) {
-    ctx.save();
+    ctx.save(); let lastSize = -1;
     for (const p of this.list) {
       const k = Math.max(0, p.life / p.max);
       ctx.globalAlpha = k;
@@ -36,7 +36,7 @@ export class Particles {
         ctx.strokeStyle = p.color; ctx.lineWidth = 2 + 2 * k;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (1 - k) + 4, 0, Math.PI * 2); ctx.stroke();
       } else if (p.kind === 'glyph') {
-        ctx.fillStyle = p.color; ctx.font = `bold ${8 + p.size * 2}px Georgia, serif`; ctx.textAlign = 'center';
+        ctx.fillStyle = p.color; if (p.size !== lastSize) { lastSize = p.size; ctx.font = `bold ${8 + p.size * 2}px Georgia, serif`; } ctx.textAlign = 'center';
         ctx.fillText(p.ch, p.x, p.y);
       } else {
         ctx.fillStyle = p.color;

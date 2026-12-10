@@ -1,8 +1,9 @@
-// Fully synthesised audio (WebAudio). No audio files exist, so nothing can 404.
+// Audio (WebAudio): sound effects are synthesised on the fly; music is pre-rendered mp3 tracks (audio/music/*.mp3).
 // Every method is a safe no-op when audio is unavailable (e.g. headless tests) or still locked.
+import { url } from './paths.js';
 const MUSIC_LEVEL = 0.34, MUSIC_DUCK = 0.12;   // background music: well under SFX (0.9) and speech
-const AMBIENT_GAP = 45, HOPE_RETURN_GAP = 18;   // seconds of silence between zone-music passes / after a hope cue
-const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
+const AMBIENT_GAP = 0, HOPE_RETURN_GAP = 0;   // seconds of silence between zone-music passes / after a hope cue
+const MAX_BUFFERS = 3;   // decoded music is large (about 18 MB per minute of stereo): keep only the most recent tracks in memory
 export class AudioEngine {
   constructor() {
     this.ctx = null; this.enabled = false; this.muted = false; this.volume = 0.6;
@@ -19,6 +20,8 @@ export class AudioEngine {
       this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = 0.9; this.sfxGain.connect(this.master);
       this.noiseBuf = this._noiseBuffer();
       this.enabled = true; this._applyVolume();
+      // an app in the background (phone locked, wrapper minimised) must not keep playing music
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { try { if (document.hidden) this.ctx.suspend(); else if (!this.muted) this.ctx.resume(); } catch (e) { /* ignore */ } });
       const m = this.mood; this.mood = 'none'; this.setMood(m);
     } catch (e) { this.enabled = false; }
   }
@@ -111,7 +114,7 @@ export class AudioEngine {
   _trackUrl(mood) {
     if (!mood || mood === 'none') return null;
     const name = mood.startsWith('boss:') ? 'boss_' + mood.slice(5) : (mood === 'boss' ? 'boss_caesar' : mood);
-    return `/static/game/audio/music/${name}.mp3`;
+    return url(`/static/game/audio/music/${name}.mp3`);
   }
   _stopCurrent(fade) {
     const cur = this.current; this.current = null; if (!cur) return;
@@ -119,14 +122,16 @@ export class AudioEngine {
     try { cur.g.gain.cancelScheduledValues(t); cur.g.gain.setValueAtTime(cur.g.gain.value, t); cur.g.gain.linearRampToValueAtTime(0, t + fade); cur.src.stop(t + fade + 0.1); } catch (e) { /* ignore */ }
   }
   async _playTrack(mood) {
-    const url = this._trackUrl(mood); if (!url) return;
+    const u = this._trackUrl(mood); if (!u) return;
     const token = this.trackToken;
     try {
-      let buf = this.buffers[url];
+      let buf = this.buffers[u];
+      if (buf) { delete this.buffers[u]; this.buffers[u] = buf; }   // most recently used goes last
       if (!buf) {
-        const res = await fetch(url); if (!res.ok) return;
-        buf = await this.ctx.decodeAudioData(await res.arrayBuffer()); this.buffers[url] = buf;
+        const res = await fetch(u); if (!res.ok) return;
+        buf = await this.ctx.decodeAudioData(await res.arrayBuffer()); this.buffers[u] = buf;
       }
+      for (const k of Object.keys(this.buffers).slice(0, -MAX_BUFFERS)) delete this.buffers[k];   // drop the oldest decoded tracks
       if (token !== this.trackToken || !this.enabled) return;
       this._stopCurrent(0.5);
       const boss = mood.startsWith('boss'), src = this.ctx.createBufferSource(), g = this.ctx.createGain(), t = this.ctx.currentTime, dur = buf.duration;

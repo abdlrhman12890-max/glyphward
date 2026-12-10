@@ -54,21 +54,38 @@ export class Hud {
     // --- boss bar
     const b = L.boss;
     if (b.active && b.state !== 'dormant' && !(b.state === 'dead')) {
-      const w = 560, x = (view.w - w) / 2, y = 508, k = b.hp / b.maxHp;
+      // On phones the on-screen pad owns the bottom 11.5vh and its map/pause cluster sits dead centre, so the whole
+      // boss block lifts above the pad instead of hiding under the buttons.
+      const touch = typeof document !== 'undefined' && document.body && document.body.classList.contains('touch');
+      const w = 560, x = (view.w - w) / 2, y = touch ? 452 : 508, k = b.hp / b.maxHp;
       this.bossGhost += (k - this.bossGhost) * Math.min(1, dt * 3); if (this.bossGhost < k) this.bossGhost = k;
-      ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = C.bone;
-      ctx.fillText(L.bossCfg.name, view.w / 2, y - 8);
       const bits = [];                              // the fixed keys of this encounter, so the pattern is learnable
       if (b.a != null) bits.push(b.b != null ? `E(x) = ${b.a}\u00b7x + ${b.b}` : `key \u00d7${b.a}`);
       if (b.cfg.escalation) bits.push(`wrath ${b.damageLevel}/${b.cfg.escalation.max_level}  (hits deal ${b.attackDamage()})`);
-      if (bits.length) { ctx.font = `12px ${FONT}`; ctx.fillStyle = b.damageLevel > 0 ? '#ff8fa8' : C.amber; ctx.fillText(bits.join('   \u00b7   '), view.w / 2, y - 24); ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = C.bone; }
-      pill(ctx, x - 4, y - 2, w + 8, 20, 'rgba(7,11,24,0.85)', C.bronze);
+      const bitLine = bits.join('   \u00b7   ');
+      // name and the key/wrath line share one dark plate with real leading between them, so neither can sit on the other
+      ctx.font = `bold 15px ${FONT}`; const nameW = ctx.measureText(L.bossCfg.name).width;
+      ctx.font = `12px ${FONT}`; const bitW = bitLine ? ctx.measureText(bitLine).width : 0;
+      const plateW = Math.min(view.w - 20, Math.max(w + 8, Math.max(nameW, bitW) + 44));
+      const plateTop = y - (bitLine ? 46 : 26);
+      pill(ctx, (view.w - plateW) / 2, plateTop, plateW, y + 18 - plateTop, 'rgba(7,11,24,0.88)', C.bronze);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      if (bitLine) { ctx.font = `12px ${FONT}`; ctx.fillStyle = b.damageLevel > 0 ? '#ff8fa8' : C.amber; ctx.fillText(bitLine, view.w / 2, y - 26); }
+      ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = C.bone; ctx.fillText(L.bossCfg.name, view.w / 2, y - 8);
       ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(x, y + 2, w * this.bossGhost, 12);
       const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, C.amber); g.addColorStop(1, C.danger);
       ctx.fillStyle = g; ctx.fillRect(x, y + 2, w * k, 12);
-      ctx.fillStyle = C.edge; ctx.fillRect(x + w * L.bossCfg.phase2_threshold - 1, y, 2, 18);
-      ctx.fillStyle = C.bone; ctx.font = `11px ${FONT}`; ctx.fillText(`${b.hp} / ${b.maxHp}`, view.w / 2, y + 13);
-      if (b.vulnerable) { ctx.fillStyle = '#ffe9a8'; ctx.font = `bold 13px ${FONT}`; ctx.fillText('\u2726 CORE EXPOSED \u2014 STRIKE! \u2726', view.w / 2, 150); }
+      // phase-2 marker as a notch on the rim: a full-height tick used to cut straight through the hp numbers
+      const tx = x + w * L.bossCfg.phase2_threshold - 1;
+      ctx.fillStyle = C.edge; ctx.fillRect(tx, y + 2, 2, 3); ctx.fillRect(tx, y + 11, 2, 3);
+      // hp readout on its own plate so it stays legible over the bright fill
+      const hpTxt = `${b.hp} / ${b.maxHp}`;
+      ctx.font = `bold 11px ${FONT}`; const hpW = ctx.measureText(hpTxt).width + 18;
+      pill(ctx, view.w / 2 - hpW / 2, y + 1, hpW, 14, 'rgba(7,11,24,0.92)', null);
+      ctx.fillStyle = C.bone; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(hpTxt, view.w / 2, y + 8.5);
+      ctx.textBaseline = 'alphabetic';
+      if (b.vulnerable) { ctx.fillStyle = '#ffe9a8'; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('\u2726 CORE EXPOSED \u2014 STRIKE! \u2726', view.w / 2, 150); }
     } else this.bossGhost = 1;
     // --- crystal puzzle card (what to do + what the crystals currently say)
     if (L.strike && !p.dead && Math.abs(p.cx - L.strike.obj.x) < 520) {
@@ -103,7 +120,7 @@ export class Hud {
       ctx.restore();
     }
     // --- interaction prompt (world-anchored)
-    if (L.prompt) {
+    if (L.prompt && !L.mapOpen) {
       const touch = typeof document !== 'undefined' && document.body && document.body.classList.contains('touch');
       const base = isAr() ? T(L.prompt.text) : L.prompt.text;                    // translate the full 'E — verb name' key BEFORE reshaping for touch
       const ptxt = touch ? (isAr() ? base.replace(/^E\s+\u2014\s+/, '\u0627\u0644\u0645\u0633: ') : 'Tap: ' + base.replace(/^E\s+\u2014\s+/, '')) : base;
@@ -113,7 +130,7 @@ export class Hud {
       pill(ctx, sx - w / 2, sy - 14, w, 28, 'rgba(7,11,24,0.88)', C.amber); ctx.fillStyle = C.bone; ctx.fillText(ptxt, sx, sy + 1);
     }
     // --- controls hint for the first seconds
-    if (L.time < 18 && !L.boss.active && !(typeof document !== 'undefined' && document.body && document.body.classList.contains('touch'))) {
+    if (L.time < 18 && !L.mapOpen && !L.boss.active && !(typeof document !== 'undefined' && document.body && document.body.classList.contains('touch'))) {
       ctx.globalAlpha = Math.min(1, (18 - L.time) / 2); ctx.font = `12px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(232,220,192,0.85)'; ctx.textBaseline = 'alphabetic';
       ctx.fillText('A/D move  \u00b7  Space jump  \u00b7  J / click strike  \u00b7  E interact  \u00b7  Esc pause', 14, 526); ctx.globalAlpha = 1;
     }
@@ -169,7 +186,7 @@ export class Hud {
       ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = C.amber; ctx.fillText('\u2726 THE SEAL', sx, sy);
       ctx.fillStyle = C.amber; ctx.beginPath(); ctx.moveTo(sx - 9, sy + 16); ctx.lineTo(sx + 9, sy + 16); ctx.lineTo(sx, sy + 28 + pulse * 4); ctx.closePath(); ctx.fill();
     } else {                                           // off screen: arrow on the nearest edge
-      const ax = Math.max(58, Math.min(view.w - 58, sx)), ay = 210, left = sx < 46, right = sx > view.w - 46, up = !left && !right && sy <= 20;
+      const ax = Math.max(72, Math.min(view.w - 72, sx)), ay = 210, left = sx < 46, right = sx > view.w - 46, up = !left && !right && sy <= 20;
       const tch = typeof document !== 'undefined' && document.body && document.body.classList.contains('touch');
       if (!(tch && right)) {
       pill(ctx, ax - 54, ay - 15, 108, 30, 'rgba(7,11,24,0.9)', C.amber);

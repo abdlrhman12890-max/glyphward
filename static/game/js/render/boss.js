@@ -1,3 +1,4 @@
+import { url } from '../engine/paths.js';
 import { C, FONT, glow } from './palette.js';
 
 const TAU = Math.PI * 2;
@@ -88,8 +89,8 @@ export function drawBossTelegraphs(ctx, boss, time) {
   }
   for (const w of boss.waves || []) {
     const H = boss.cfg.hammer.height;
-    ctx.globalAlpha = 1; ctx.fillStyle = '#ff6a28'; ctx.beginPath(); ctx.moveTo(w.x - 16, fl); ctx.lineTo(w.x - w.dir * 10, fl - H); ctx.lineTo(w.x + w.dir * 16, fl); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#ffe3a0'; ctx.beginPath(); ctx.moveTo(w.x - 7, fl); ctx.lineTo(w.x - w.dir * 3, fl - H * 0.6); ctx.lineTo(w.x + w.dir * 7, fl); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = '#ff6a28'; ctx.beginPath(); ctx.moveTo(w.x - w.dir * 16, fl); ctx.lineTo(w.x - w.dir * 10, fl - H); ctx.lineTo(w.x + w.dir * 16, fl); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe3a0'; ctx.beginPath(); ctx.moveTo(w.x - w.dir * 7, fl); ctx.lineTo(w.x - w.dir * 3, fl - H * 0.6); ctx.lineTo(w.x + w.dir * 7, fl); ctx.closePath(); ctx.fill();
   }
   ctx.restore();
   for (const o of boss.orbs) {
@@ -103,7 +104,7 @@ export function drawBossTelegraphs(ctx, boss, time) {
 
 // Mizar's entrance: the clock-tower golem (front view, from the user's idle video, used as-is, never mirrored)
 // stands on the floor during the intro, then fades into the floating ring form. Intro only; the fight stays procedural.
-const INTRO_CLIP = { url: '/static/game/sprites/mizar/intro_v1.webp', frames: 54, fw: 197, fh: 285, pivot: [98.73, 280.4], fps: 24, k: 0.84, fadeAt: 1.8, fadeLen: 0.4 };
+const INTRO_CLIP = { url: url('/static/game/sprites/mizar/intro_v1.webp'), frames: 54, fw: 197, fh: 285, pivot: [98.73, 280.4], fps: 24, k: 0.84, fadeAt: 1.8, fadeLen: 0.4 };
 let introImg = null;
 if (typeof Image !== 'undefined') { introImg = new Image(); introImg.src = INTRO_CLIP.url; }
 const introReady = () => !!(introImg && introImg.complete && introImg.naturalWidth > 0);
@@ -117,6 +118,87 @@ function drawIntroClip(ctx, boss, look) {
   ctx.translate(boss.x, floorY); ctx.scale(c.k, c.k); ctx.translate(-c.pivot[0], -c.pivot[1]);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(introImg, f * c.fw, 0, c.fw, c.fh, 0, 0, c.fw, c.fh);
+  ctx.restore();
+}
+
+
+// Algol windups, drawn ON TOP of the sprite so the boss body never hides them. One colour and one shape per attack,
+// each with a filling charge so the player sees how long is left. Timing numbers are untouched.
+function drawAlgolWindups(ctx, boss, time) {
+  const a = boss.arena, at = boss.attack, fl = a.floorY, W2 = boss.cfg.notch_width;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 16), clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const label = (txt, x, y, col) => {
+    const ly = Math.max(a.ceilY + 26, y);
+    { const T = ctx.getTransform(), rc = ctx.canvas.getBoundingClientRect ? ctx.canvas.getBoundingClientRect() : null, k = rc && rc.width ? ctx.canvas.width / rc.width : 1;
+      const cssX = (x * T.a + T.e) / k;
+      if (cssX > 860) x = (860 * k - T.e) / T.a; else if (cssX < 140) x = (140 * k - T.e) / T.a; }   // keep labels clear of the minimap / status panel
+    ctx.font = `bold 16px ${FONT}`; const w = ctx.measureText(txt).width + 18;
+    ctx.globalAlpha = 0.85; ctx.fillStyle = 'rgba(12,6,4,0.85)'; ctx.fillRect(x - w / 2, ly - 12, w, 24);
+    ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(x - w / 2, ly - 12, w, 24);
+    ctx.fillStyle = '#fff'; ctx.fillText(txt, x, ly + 1);
+  };
+  const charge = (x, y, r, u, col) => {
+    ctx.globalAlpha = 0.35; ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * u); ctx.stroke();
+  };
+  if (at && boss.state === 'telegraph' && at.tele > 0) {
+    const u = clampN(boss.stateT / at.tele, 0, 1);
+    if (at.kind === 'hammer') {
+      const col = '#ff3b1f', x = at.lockX, locked = at.locked;
+      ctx.globalAlpha = locked ? 0.28 + 0.22 * pulse : 0.12; ctx.fillStyle = col; ctx.fillRect(x - 50, a.ceilY, 100, fl - a.ceilY);
+      ctx.globalAlpha = 1; ctx.strokeStyle = locked ? '#fff' : col; ctx.lineWidth = locked ? 4 : 3; ctx.setLineDash(locked ? [] : [12, 8]);
+      ctx.beginPath(); ctx.moveTo(x - 50, a.ceilY); ctx.lineTo(x - 50, fl); ctx.moveTo(x + 50, a.ceilY); ctx.lineTo(x + 50, fl); ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = locked ? 0.95 : 0.6; ctx.fillStyle = col; ctx.fillRect(x - 56, fl - 12, 112, 12);
+      for (const s of [-1, 1]) {            // the shockwaves will run out both ways
+        for (let i = 0; i < 3; i++) { const ax = x + s * (90 + i * 34); ctx.globalAlpha = (locked ? 0.9 : 0.45) * (0.4 + 0.6 * ((pulse + i / 3) % 1)); ctx.beginPath(); ctx.moveTo(ax + s * 14, fl - 22); ctx.lineTo(ax - s * 8, fl - 34); ctx.lineTo(ax - s * 8, fl - 10); ctx.closePath(); ctx.fill(); }
+      }
+      ctx.globalAlpha = 1; charge(x, fl - 60, 30, u, locked ? '#fff' : col);
+      label(locked ? 'ANVIL DROP: MOVE' : 'ANVIL DROP', x, fl - 128, col);
+    } else if (at.kind === 'lob') {
+      const col = '#ffb030';
+      at.targets.forEach((tx, i) => {
+        const r = 52 + 40 * (1 - u);
+        ctx.globalAlpha = 0.3 + 0.2 * pulse; ctx.fillStyle = '#ff5a1e'; ctx.beginPath(); ctx.ellipse(tx, fl - 6, 52, 15, 0, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(tx, fl - 6, r, r * 0.29, 0, 0, TAU); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = `bold 20px ${FONT}`; ctx.fillText(String(i + 1), tx, fl - 34);
+      });
+      label('SHELLS', at.targets[0], fl - 72, col);
+    } else if (at.kind === 'spiral') {
+      const col = '#ff4d7a';
+      charge(boss.x, boss.y, 78, u, col);
+      const d = at.dir;
+      for (let i = 0; i < 3; i++) { const ang = time * 3 * d + i * 2.09; ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(boss.x + Math.cos(ang) * 96, boss.y + Math.sin(ang) * 96, 6, 0, TAU); ctx.fill(); }
+      label(d > 0 ? 'EMBER SPIRAL  >' : '<  EMBER SPIRAL', boss.x, boss.y - 116, col);
+    } else if (at.kind === 'geysers') {
+      label('VENTS ERUPT', boss.x, boss.y - 116, '#ff7a2e');
+    }
+  }
+  // vent lanes: a fill bar and arrows on every lane that is still charging (also on later waves, after the telegraph state)
+  const hid = [];
+  for (const g of boss.geysers || []) {
+    if (g.erupting) continue;
+    const x = a.x0 + g.col * W2 + 12, w = W2 - 24, H = boss.cfg.geysers.height;
+    const u = clampN(1 - Math.max(0, g.warn) / (boss.cfg.geysers.warn * boss.scale), 0, 1);
+    ctx.globalAlpha = 0.9; ctx.fillStyle = u > 0.7 ? '#fff' : '#ffb030'; ctx.fillRect(x, fl - 16, w * u, 8);
+    ctx.globalAlpha = 0.4 + 0.5 * pulse; ctx.fillStyle = '#ff7a2e';
+    ctx.beginPath(); ctx.moveTo(x + w / 2, fl - H - 6); ctx.lineTo(x + w / 2 - 12, fl - H + 14); ctx.lineTo(x + w / 2 + 12, fl - H + 14); ctx.closePath(); ctx.fill();
+    hid.push({ g, u, cx: x + w / 2 });
+  }
+  // Lanes that land under the on-screen Use button (right edge) get a second marker inside the clear area, so none is ever unreadable.
+  if (hid.length) {
+    const T = ctx.getTransform(), rect = ctx.canvas.getBoundingClientRect ? ctx.canvas.getBoundingClientRect() : null;
+    const k = rect && rect.width ? ctx.canvas.width / rect.width : 1;
+    const toCssX = (wx) => (wx * T.a + T.e) / k, toWorldX = (cx) => (cx * k - T.e) / T.a, toWorldY = (cy) => (cy * k - T.f) / T.d;
+    const bad = hid.filter((h) => toCssX(h.cx) > 1015).sort((p, q) => p.cx - q.cx);
+    bad.forEach((h, i) => {
+      const px = toWorldX(955), py = toWorldY(220 + i * 27), pw = 118 / (T.a / k), ph = 24 / (T.d / k);
+      ctx.globalAlpha = 0.9; ctx.fillStyle = 'rgba(12,6,4,0.9)'; ctx.fillRect(px - pw / 2, py - ph / 2, pw, ph);
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#ff7a2e'; ctx.lineWidth = 2 / (T.a / k); ctx.strokeRect(px - pw / 2, py - ph / 2, pw, ph);
+      ctx.fillStyle = h.u > 0.7 ? '#fff' : '#ffb030'; ctx.fillRect(px - pw / 2 + 2, py + ph / 2 - 6 / (T.d / k), (pw - 4) * h.u, 4 / (T.d / k));
+      ctx.font = `bold ${Math.round(14 / (T.a / k))}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText('VENT ' + h.g.label + ' \u25B6', px, py - 2 / (T.d / k));
+    });
+  }
   ctx.restore();
 }
 
@@ -145,6 +227,7 @@ export function drawBoss(ctx, boss, time, wardenSprites) {
     if (boss.walkK && boss.state === 'idle') { const ph = Math.sin(time * 7); ctx.translate(0, feet); ctx.rotate(ph * 0.045 * boss.walkK); ctx.scale(1 + Math.abs(ph) * 0.015 * boss.walkK, 1 - Math.abs(ph) * 0.02 * boss.walkK); ctx.translate(0, -feet); }
     wardenSprites.draw(ctx, boss, time, vul, frozen); ctx.restore();
     if (vul) drawDizzy(ctx, boss, time);
+    drawAlgolWindups(ctx, boss, time);
     return;
   }
   if (look.warden) {                                 // the Warden of the Turning Rings: the golem from the approved concept (sprites cover roll too)
@@ -346,3 +429,4 @@ function drawWardenGolem(ctx, boss, look, time, vul, frozen) {
   }
   ctx.restore();
 }
+

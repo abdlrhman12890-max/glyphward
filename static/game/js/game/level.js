@@ -16,6 +16,8 @@ import { isAr } from '../i18n.js';
 import { applyOp, dialEval, letter, mod26 } from '../combat/strikeOps.js';
 
 import { view } from '../engine/view.js';
+import { url } from '../engine/paths.js';
+import { fx } from '../engine/fx.js';
 export const VIEW_W = 960, VIEW_H = 540;
 const padRect = (r, m) => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
 
@@ -46,7 +48,7 @@ export class Level {
     this.rooms = region.rooms || [];
     this.hallGates = this.objects.filter((o) => o.type === 'hallgate').map((o) => { o.state = { openT: 0, opening: false, open: false }; return o; });
     this.seen = new Uint8Array(this.map.cols * this.map.rows); this.shards = 0; this.shardTotal = this.objects.filter((o) => o.type === 'shard').length;
-    this.mapOpen = false;
+    this.mapOpen = false; this.lockGates = [];   // visible tile gates (cellar lock/door), filled by Missions
     this.blocks = this.objects.filter((o) => o.type === 'block').map((bo) => ({
       id: bo.id, x: bo.x - (bo.w || 40) / 2, y: bo.y - 64, w: bo.w || 40, h: 64, vx: 0, vy: 0,
       homeX: bo.x - (bo.w || 40) / 2, homeY: bo.y - 64, onGround: false, portalCd: 0 }));
@@ -57,8 +59,8 @@ export class Level {
     this.exitActive = false; this.bossDefeated = false; this.reachFx = 0;
     this.dialogue = null; this.seenIntro = false;
     this.portraits = {};
-    for (const [who, url] of Object.entries({ ZAYD: '/static/game/sprites/portraits/zayd.png', ALDEBARAN: '/static/game/sprites/portraits/aldebaran.png', ALGOL: '/static/game/sprites/portraits/algol.png' })) {
-      const im = new Image(); im.src = url; this.portraits[who] = im;
+    for (const [who, src] of Object.entries({ ZAYD: '/static/game/sprites/portraits/zayd.png', ALDEBARAN: '/static/game/sprites/portraits/aldebaran.png', ALGOL: '/static/game/sprites/portraits/algol.png' })) {
+      const im = new Image(); im.src = url(src); this.portraits[who] = im;
     }
     const cpOk = (config.checkpoints[progress.checkpoint] || {}).region === regionId;
     this.checkpointId = cpOk ? progress.checkpoint : `${regionId}_start`;
@@ -178,6 +180,7 @@ export class Level {
 
   // ------------------------------------------------------------------ update
   update(dt, input, canControl) {
+    if (this.agentPreUpdate) this.agentPreUpdate(dt, input);   // agent.js: bot drives the player / human drives the boss (mode 2)
     if (input.consume('map') && canControl && !this.dialogue) { this.mapOpen = !this.mapOpen; this.audio.sfx('interact'); }
     if (this.mapOpen) { if (input.consume('pause')) this.mapOpen = false; this.updateExploration(); return; }
     if (input.consume('unstick') && canControl && !this.dialogue && this.fight.mode === 'none') this.unstick();
@@ -210,7 +213,6 @@ export class Level {
       }
       this.particles.update(dt);
       this.camera.follow(this.player.cx, this.player.cy, dt, this.bounds);
-      this.updateToasts(dt);
       return;
     }
     if (input.consume('help') && canControl && this.strike) this.host.openPuzzle(this.strike.puzzle.id);
@@ -372,7 +374,7 @@ export class Level {
     const sw = p.swing, boss = this.boss;
     for (const e of this.enemies) {
       if (!e.dead && !sw.hit.has(e) && overlap(rect, e)) {
-        sw.hit.add(e); e.hurt(sw.damage, p.cx, this.env); this.audio.sfx('hit'); this.camera.shake(2, 0.1);
+        sw.hit.add(e); e.hurt(sw.damage, p.cx, this.env); this.audio.sfx('hit'); this.camera.shake(2, 0.1); fx.hitStop(e.dead ? 0.085 : 0.05);
       }
     }
     if (this.missions) this.missions.onSwing(rect);
@@ -391,11 +393,12 @@ export class Level {
     for (const btn of this.objects) {
       if (btn.type !== 'button' || btn.lit) continue;
       const gate = this.hallGates.find((g) => g.id === btn.opens);
-      if (!gate || gate.state.open || gate.state.opening || !overlap(rect, { x: btn.x - 14, y: btn.y - 14, w: 28, h: 28 })) continue;
+      const sigilBox = { x: btn.x - 14, y: btn.y - 14, w: 28, h: 28 };
+      if (!gate || gate.state.open || gate.state.opening || !(overlap(rect, sigilBox) || overlap({ x: p.x, y: p.y, w: p.w, h: p.h }, sigilBox))) continue;
       btn.lit = true; gate.state.opening = true;
       this.audio.sfx('gate'); this.camera.shake(4, 0.4);
       this.particles.burst(btn.x, btn.y, 16, { color: '#8fe8ff', kind: 'glyph', speed: 120, gravity: -40, life: 0.8 });
-      this.toast('The High Sigil flares \u2014 a gate grinds open.', 3.5, 'good');
+      this.toast((btn.name || 'The Sigil') + ' flares \u2014 a gate grinds open.', 3.5, 'good');
     }
     if (this.strike) this.strikeCrystals(rect, sw);
     if (boss.alive && boss.visible && boss.state !== 'intro' && !sw.hit.has(boss) && overlap(rect, padRect(boss.rect(), 14))) {
@@ -404,7 +407,7 @@ export class Level {
       const bx = Math.max(rect.x, Math.min(boss.x, rect.x + rect.w)), by = boss.y;
       if (r.applied > 0) {
         this.fight.stats && (this.fight.stats.hits += 1);
-        this.audio.sfx('hit'); this.camera.shake(4, 0.12);
+        this.audio.sfx('hit'); this.camera.shake(4, 0.12); fx.hitStop(0.07);
         this.particles.burst(bx, by, 10, { color: '#ffd98a', speed: 240, life: 0.45 });
       } else {
         this.audio.sfx('clink'); this.particles.burst(bx, by, 6, { color: '#cfe3ff', speed: 200, life: 0.25, size: 2 });
@@ -593,7 +596,8 @@ export class Level {
   playVoice(idx) {
     this.stopVoice();
     try {
-      const a = new Audio(`/static/game/audio/vo/${this.rid}_intro_${idx}.m4a`);
+      const a = new Audio(url(`/static/game/audio/vo/${this.rid}_intro_${idx}.m4a`));
+      a.volume = this.audio.muted ? 0 : Math.min(1, this.audio.volume * 1.4);   // voice follows the mute button and volume slider
       a.onerror = () => {}; this._vo = a;
       const pr = a.play(); if (pr) pr.catch(() => {});
     } catch (e) {}
@@ -674,7 +678,7 @@ export class Level {
         case 'thaw': this.particles.ring(b.x, b.y, '#ffffff', 120, 0.5); break;
         case 'windowOpen': this.particles.ring(b.x, b.y, '#ffe9a8', 140, 0.6); break;
         case 'halved': this.particles.burst(b.x, b.y, 10, { color: '#ffe9a8', speed: 220, life: 0.5 }); break;
-        case 'dying': a.sfx('bossDefeat'); this.ability.stop(); this.fight.mode = 'victory'; this.camera.shake(6, 3); break;
+        case 'dying': fx.hitStop(0.18); a.sfx('bossDefeat'); this.ability.stop(); this.fight.mode = 'victory'; this.camera.shake(6, 3); break;
         case 'dyingBurst': this.particles.burst(b.x + ev.dx, b.y + ev.dy, 9, { color: '#f2b45a', speed: 260, kind: 'glyph', life: 1, gravity: 60 }); break;
         case 'dead': this.onBossDead(); break;
         default: break;
@@ -697,9 +701,10 @@ export class Level {
         else this.toast(`${this.bossCfg.name.split(',')[0]} is defeated. ${this.region.name} is complete!`, 5, 'good');
       })
       .catch(() => {
-        if (n >= 5) { this.toast('Could not record the victory. Is the server still running?', 6, 'hint'); return; }
-        this.toast('Recording victory\u2026 retrying', 2, 'hint');
-        this.timeline.after(2.5, () => attempt(n + 1));
+        // never give up: the barrier stays shut until the victory is recorded, so stopping would soft-lock the arena
+        if (n % 5 === 0) this.toast('Could not record the victory. Is the server still running? Still trying\u2026', 6, 'hint');
+        else this.toast('Recording victory\u2026 retrying', 2, 'hint');
+        this.timeline.after(n >= 5 ? 5 : 2.5, () => attempt(n + 1));
       });
     attempt(1);
   }

@@ -18,11 +18,28 @@ export class Ui {
   bind(handlers) {
     $('btn-new').addEventListener('click', handlers.onNew);
     $('btn-continue').addEventListener('click', handlers.onContinue);
+    if ($('btn-agent1')) $('btn-agent1').addEventListener('click', handlers.onAgent1);   // agent.js: you play, smart boss
+    if ($('btn-agent2')) $('btn-agent2').addEventListener('click', handlers.onAgent2);   // agent.js: bot plays, you are the boss
     $('btn-resume').addEventListener('click', handlers.onResume);
     $('btn-quit').addEventListener('click', handlers.onQuit);
   }
   setMuted(m) { $('btn-mute').textContent = m ? 'Unmute' : 'Mute'; }
-  hideAll() { for (const id of ['title', 'pause', 'controls', 'dialog', 'ending']) $(id).hidden = true; }
+  // Shown while sprites/art download, so a slow connection never looks like a frozen button (also blocks double taps).
+  setBusy(on) {
+    this._busy = Math.max(0, (this._busy || 0) + (on ? 1 : -1));
+    const b = this._busy > 0, e = $('toast-error');
+    for (const id of ['btn-new', 'btn-continue', 'btn-agent1', 'btn-agent2']) { const el = $(id); if (el) el.disabled = b; }
+    if (b) {
+      e.textContent = 'Loading\u2026'; e.hidden = false; this._busyMsg = true;
+      e.style.background = 'rgba(8,10,16,.72)'; e.style.borderColor = 'rgba(255,255,255,.22)';   // neutral, not the red error look
+      clearTimeout(this._busyT); this._busyT = setTimeout(() => this.clearBusy(), 8000);
+    } else if (this._busyMsg) this.clearBusy();   // hide by our own flag, not by matching text: the DOM may be translated
+  }
+  clearBusy() {   // also called whenever the screens are hidden, so a play area is never left with a stale Loading label
+    clearTimeout(this._busyT); this._busy = 0;
+    if (this._busyMsg) { this._busyMsg = false; const e = $('toast-error'); e.hidden = true; e.style.background = ''; e.style.borderColor = ''; }
+  }
+  hideAll() { this.clearBusy(); for (const id of ['title', 'pause', 'controls', 'dialog', 'ending']) $(id).hidden = true; }
   showTitle(hasSave = true) { this.hideAll(); $('title').hidden = false; $('btn-continue').hidden = !hasSave; }
   showError(msg) { const e = $('toast-error'); e.textContent = msg; e.hidden = false; setTimeout(() => { e.hidden = true; }, 5000); }
 
@@ -63,3 +80,4 @@ export class Ui {
     $('ending').hidden = false;
   }
 }
+

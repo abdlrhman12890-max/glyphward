@@ -1,0 +1,5 @@
+# Glyphward - Python dependencies.
+# Django 4.2 LTS through 5.x all work; the project is developed against Django 5.2.
+# No other third-party Python packages are required (no DRF: the JSON API is small
+# enough that plain Django views are simpler and have fewer moving parts on Windows).
+Django>=4.2,<6.0

@@ -35,7 +35,7 @@ export class Input {
     win.addEventListener('keydown', (e) => { const aim = AIM[e.code]; if (aim) this.down.add(aim); });
     win.addEventListener('keyup', (e) => { const a = CODE_TO_ACTION[e.code]; if (a) this.down.delete(a); const aim = AIM[e.code]; if (aim) this.down.delete(aim); });
     win.addEventListener('blur', () => this.down.clear());
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 0) { this.press('attack'); canvas.focus(); } });
+    canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { this.press('attack'); canvas.focus(); } });   // mouse only: a finger tap must never swing the blade
   }
 
   // Touch / on-screen buttons share the same action set as the keyboard (both work together).

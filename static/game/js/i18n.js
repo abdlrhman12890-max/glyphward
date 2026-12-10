@@ -16,8 +16,15 @@ const listeners = new Set();
 
 export const getLang = () => lang;
 export const isAr = () => lang === 'ar';
+const memo = new Map();   // canvas text calls T() for every string every frame: remember the answers (cleared on language change)
 export function T(s) {
   if (lang !== 'ar' || typeof s !== 'string' || !s) return s;
+  const hit = memo.get(s); if (hit !== undefined) return hit;
+  const r = translate(s);
+  if (memo.size > 3000) memo.clear();
+  memo.set(s, r); return r;
+}
+function translate(s) {
   const lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0], core = s.trim();
   if (!core) return s;
   let out = exact.get(core);
@@ -30,7 +37,7 @@ export function T(s) {
   return out === undefined ? s : lead + out + trail;
 }
 export function setLang(l) {
-  lang = l === 'ar' ? 'ar' : 'en';
+  lang = l === 'ar' ? 'ar' : 'en'; memo.clear();
   try { localStorage.setItem(KEY, lang); } catch (e) { /* ignore */ }
   apply(); listeners.forEach((f) => f(lang));
 }

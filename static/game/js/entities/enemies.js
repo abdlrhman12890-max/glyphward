@@ -124,8 +124,8 @@ export class Robot extends Enemy {
       this.dyingT = (this.dyingT || 0) + dt;
       this.flash = Math.max(0, this.flash - dt);
       this.vx = 0;
-      if (!this.sparkT || this.dyingT < this.sparkT) {
-        this.sparkT = this.dyingT < 0.35 ? 0 : 9;                  // one burst at the moment of death
+      if (!this._sparked) {
+        this._sparked = true;                                      // one burst at the moment of death
         env.particles.burst(this.x + this.w / 2, this.y + this.h * 0.4, 9, { color: '#e9dcff', speed: 130, life: 0.45, gravity: 300, size: 1.5 });
       }
       if (this.dyingT > 0.6 && !this._landed) { this._landed = true; env.particles.burst(this.x + this.w / 2, this.y + this.h - 2, 6, { color: '#b9a68a', speed: 70, life: 0.4, gravity: 160, size: 1.5 }); }

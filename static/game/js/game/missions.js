@@ -12,7 +12,7 @@ export const MISSIONS = {
 };
 export const LETTERS = {
   m2_a: { name: 'Pilgrim Letter (1): The Descent', text: 'My name is Nawal. We came to this tower to stop Aldebaran\'s wheel, the one that never rests. The gate answers only to the Caesar shift: every letter moves the same distance. We solved it and went in. Under the dust I could hear a whole city still turning.' },
-  m2_b: { name: 'Pilgrim Letter (2): The Cellar', text: 'My friends went down into the cellar to find the city\'s relics. The guard robots woke, ten of them at once. No one came back up. I hid the tablet of the twin rings past the far ring of the gate. If you can reach it, you can turn his fire back on him.' },
+  m2_b: { name: 'Pilgrim Letter (2): The Cellar', text: 'My friends went down into the cellar to find the city\'s relics. The guard robots woke, six of them at once. No one came back up. I hid the tablet of the twin rings past the far ring of the gate. If you can reach it, you can turn his fire back on him.' },
   m2_c: { name: 'Pilgrim Letter (3): The Last Hideout', text: 'I am alone now, and I finally understand: Aldebaran is not a monster. The seal chains him to the wheel, and he is as much a prisoner as we were. Take my blade. Solve the last gate, break the seal, and let the wheel stop. If you are reading this, you are the end of our story. Finish it.' },
 };
 const emptyState = () => ({ m1: { got: [false, false, false], wave: 0 }, m2: { read: [false, false, false] }, m3: { open: false }, m4: { key: false, fixed: false } });
@@ -26,6 +26,8 @@ export class Missions {
     if (this.s.m1.wave === 1) this.s.m1.wave = 0;          // a reload mid-fight restarts the wave
     this.waveBots = null; this.reflect = null; this.reflectToken = null; this.reflectUsed = false;
     this.applyRewards();
+    this.announced = new Set(['m1', 'm2', 'm3', 'm4'].filter((id) => this.done(id)));   // rewards are announced once, never again when a letter is re-read
+    if (this.s.m1.wave !== 2) this.setGate('door', 28, 31, 29, 34, true);             // the cellar door is a closed gate until the room is cleared
     this.syncObjects();
     if (this.s.m1.wave === 2) this.openTunnel(false);
     if (this.s.m1.wave === 2) this.openDoor(false);
@@ -69,7 +71,7 @@ export class Missions {
   progressed(id, msg) {
     this.focus = id; this.flash = 6; this.save();
     const m = MISSIONS[id];
-    if (this.done(id)) { this.L.toast(`Mission complete: ${m.title}`, 3.6, 'good'); this.applyRewardFor(id); }
+    if (this.done(id)) { if (!this.announced.has(id)) { this.announced.add(id); this.L.toast(`Mission complete: ${m.title}`, 3.6, 'good'); this.applyRewardFor(id); } }
     else if (msg) this.L.toast(msg, 2.4, 'good');
   }
   applyRewardFor(id) {
@@ -107,8 +109,9 @@ export class Missions {
   interact(o) {
     const L = this.L, s = this.s;
     if (o.type === 'letter') {
-      const m = LETTERS[o.id]; s.m2.read[o.idx] = true; o.read = true; L.audio.sfx('interact');
-      L.host.showSign({ name: m.name, text: m.text }); this.progressed('m2', `Letters ${this.count('m2')} / 3`);
+      const m = LETTERS[o.id]; const wasRead = s.m2.read[o.idx]; s.m2.read[o.idx] = true; o.read = true; L.audio.sfx('interact');
+      L.host.showSign({ name: m.name, text: m.text });
+      if (!wasRead) this.progressed('m2', `Letters ${this.count('m2')} / 3`);   // re-reading an old letter: sign shows, but no repeated toast
     } else if (o.type === 'archive') {
       L.audio.sfx('interact');
       if (s.m3.open) { L.toast('The archive is open and empty', 2.2); return; }
@@ -125,7 +128,7 @@ export class Missions {
     }
   }
 
-  // ---- The cellar (east cistern): taking the last relic wakes ten guards at once. Clearing them opens a tunnel to the west cistern
+  // ---- The cellar (east cistern): taking the last relic wakes six guards at once. Clearing them opens a tunnel to the west cistern
   // and unlocks the Reflect Gate (see onInput).
   startWave() {
     const L = this.L, s = this.s; s.m1.wave = 1; this.save(); this.waveNo = 0;
@@ -135,13 +138,18 @@ export class Missions {
     this.nextWave();
     this.focus = 'm1'; this.flash = 6;
   }
+  // Visible tile gate registry (drawn by the world renderer); `on` false removes it.
+  setGate(id, c0, r0, c1, r1, on) {
+    const L = this.L; L.lockGates = (L.lockGates || []).filter((g) => g.id !== id);
+    if (on) L.lockGates.push({ id, c0, r0, c1, r1 });
+  }
+  rebuild(c0, c1) { const h = this.L.host; if (h && h.rebuildWorld) h.rebuildWorld(c0, c1); }
   lock(on) {
     const L = this.L; L.map.fill(13, 32, 13, 34, on ? TILEKIND.GATE : TILEKIND.AIR);
-    const w = L.host && L.host.world; if (w && w.rebuild) w.rebuild();
+    this.setGate('lock', 13, 32, 13, 34, on);
   }
   openDoor(fx = true) {
-    const L = this.L; L.map.fill(28, 31, 29, 34, TILEKIND.AIR);
-    const w = L.host && L.host.world; if (w && w.rebuild) w.rebuild();
+    const L = this.L; L.map.fill(28, 31, 29, 34, TILEKIND.AIR); this.setGate('door', 28, 31, 29, 34, false);
     if (fx) { L.camera.shake(6, 0.5); L.audio.sfx('gate'); L.particles.burst(29 * TILE, 33 * TILE, 24, { color: '#b9a68a', speed: 200, life: 0.8, gravity: 200 }); }
   }
   nextWave() {
@@ -156,7 +164,7 @@ export class Missions {
   }
   openTunnel(fx = true) {
     const L = this.L; L.map.fill(40, 26, 40, 29, TILEKIND.AIR);
-    const w = L.host && L.host.world; if (w && w.rebuild) w.rebuild();
+    if (fx) this.rebuild(40, 40);                                                       // repaint the wall that just disappeared
     if (fx) { L.camera.shake(6, 0.5); L.particles.burst(40.5 * TILE, 28 * TILE, 26, { color: '#b9a68a', speed: 200, life: 0.8, gravity: 200 }); }
   }
   updateWave() {
@@ -251,8 +259,10 @@ export class Missions {
     const x0 = 14, w = 340, h = 42;
     const dlg = this.L && this.L.dialogue;
     const y0 = dlg && dlg.lines[dlg.idx].who !== 'ZAYD' ? 214 : 156;   // slide under the top dialogue bar so the toast never covers it
-    ctx.fillRect(x0, y0, w, h); ctx.strokeRect(x0, y0, w, h);
-    if (this.flash > 0) { ctx.strokeStyle = ok ? 'rgba(127,224,208,0.85)' : 'rgba(242,210,138,0.85)'; ctx.lineWidth = 3; ctx.strokeRect(x0 - 1.5, y0 - 1.5, w + 3, h + 3); }
+    const rr = (x, y, ww, hh, rad) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, ww, hh, rad);
+      else { ctx.moveTo(x + rad, y); ctx.arcTo(x + ww, y, x + ww, y + hh, rad); ctx.arcTo(x + ww, y + hh, x, y + hh, rad); ctx.arcTo(x, y + hh, x, y, rad); ctx.arcTo(x, y, x + ww, y, rad); ctx.closePath(); } };
+    rr(x0, y0, w, h, 8); ctx.fill(); ctx.stroke();   // rounded like the gate-hint pill above it
+    if (this.flash > 0) { ctx.strokeStyle = ok ? 'rgba(127,224,208,0.85)' : 'rgba(242,210,138,0.85)'; ctx.lineWidth = 3; rr(x0 - 1.5, y0 - 1.5, w + 3, h + 3, 9); ctx.stroke(); }
     ctx.font = 'bold 14px "Noto Sans Arabic","Segoe UI",Tahoma,sans-serif'; ctx.fillStyle = ok ? '#9ff0e0' : '#f2d28a'; ctx.fillText(T(m.title) + (ok ? '  ✓' : ''), x0 + 10, y0 + 14);
     ctx.font = '12px "Noto Sans Arabic","Segoe UI",Tahoma,sans-serif'; ctx.fillStyle = 'rgba(232,226,208,0.85)';
     ctx.fillText(ok ? 'Done' : `${T(m.goal)} (${n}/${m.need})`, x0 + 10, y0 + 31, w - 20);

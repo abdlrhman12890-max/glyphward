@@ -97,6 +97,25 @@ button.cell.pick { cursor: pointer; } button.cell.pick:hover { border-color: var
 
 /* ring gates */
 .ring-canvas { display: block; width: 100%; border: .15cqh solid rgba(200,147,63,.35); border-radius: 1cqh; background: #0c1222; margin: .8cqh 0; }
+/* short landscape phones (1170x540): two columns so the seal card fits the screen with no inner scrolling */
+@media (max-height: 700px) and (min-width: 760px) {
+  .screen { gap: .3cqh; padding: .5cqh 2cqw; }
+  .puzzle-card { display: grid; grid-template-columns: 40% 1fr; column-gap: 2cqw; row-gap: .3cqh; align-items: start; align-content: start; width: 96cqw; }
+  .puzzle-head { grid-column: 1 / -1; grid-row: 1; font-size: 2.6cqh; }
+  .ring-canvas { grid-column: 1; grid-row: 2 / span 2; width: 100%; height: auto; margin: 0; }
+  .ring-readout { grid-column: 1; grid-row: 4; font-size: 1.5cqh; margin: .1cqh 0; }
+  .ring-preview { grid-column: 2; grid-row: 2; padding: .4cqh .8cqh; margin: 0; }
+  .ring-preview div { font-size: 1.5cqh; }
+  .ring-example { grid-column: 2; grid-row: 3; font-size: 1.45cqh; line-height: 1.25; margin: 0; }
+  .clue, .clue-col { grid-column: 2; grid-row: 4; font-size: 1.45cqh; line-height: 1.25; margin: 0; }
+  .clue-col { display: flex; flex-direction: column; gap: .7cqh; }
+  .clue-col .clue { margin: 0; }
+  .ring-how { grid-column: 2; grid-row: 5; font-size: 1.45cqh; line-height: 1.25; margin: 0; }
+  .ring-controls { grid-column: 1; grid-row: 5; gap: .6cqh; }
+  .feedback { grid-column: 1 / -1; grid-row: 6; font-size: 1.5cqh; }
+  .screen button { font-size: 1.6cqh; padding: .4cqh 1.4cqh; min-height: 0; }
+  .ring-stage-tag { font-size: 1.4cqh; margin: 0; }
+}
 .ring-readout { color: #ffe9a8; font: 1.9cqh monospace; text-align: center; margin: .6cqh 0; letter-spacing: .1cqh; }
 .ring-stage-tag { color: #8f9bb3; font-size: 1.7cqh; text-transform: uppercase; letter-spacing: .2cqh; margin-bottom: .4cqh; }
 .ring-controls { justify-content: center; gap: 1cqh; flex-wrap: wrap; }
@@ -109,7 +128,11 @@ button.cell.pick { cursor: pointer; } button.cell.pick:hover { border-color: var
 #touch .tb.on { background: rgba(242,180,90,.55); border-color: #ffe9a8; opacity: 1; }
 #touch .tb small { position: absolute; bottom: 7%; font-size: calc(var(--s) * .16); letter-spacing: .05em; opacity: .8; font-weight: 400; }
 #touch .tb.sq { border-radius: 22%; }
-#touch .tb.use { font-size: calc(var(--s) * .26); border-radius: 30%; }
+#touch .tb.use { font-size: calc(var(--s) * .21); border-radius: 26%; padding: 0 5%; white-space: nowrap;
+  align-items: center; justify-content: center; letter-spacing: .02em;
+  /* solid enough that in-world labels (SEALED, gate signs) never bleed through the verb button */
+  background: rgba(9,13,24,.88); border-color: rgba(242,180,90,.72); }
+#touch .tb.use.hot { background: rgba(242,180,90,.95); border-color: #ffe9a8; color: #1a1206; }
 #touch .tb.hot { background: rgba(242,180,90,.35); border-color: #ffe9a8; box-shadow: 0 0 2vh rgba(242,180,90,.6); }
 body.touch #touch:not([hidden]) { display: block; }
 body.touch button { min-height: 8cqh; }

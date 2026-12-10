@@ -2,10 +2,15 @@ import { Level } from './level.js';
 import { WorldRenderer } from '../render/world.js';
 import { Hud } from '../render/hud.js';
 import { view } from '../engine/view.js';
+import { fx } from '../engine/fx.js';
+import { Lighting } from '../render/lighting.js';
+import { HeroJuice } from '../render/juice.js';
 import { drawKnight } from '../render/knight.js';
 import { drawBoss, drawBossTelegraphs } from '../render/boss.js';
 import { glow, C } from '../render/palette.js';
 import { REGION_ORDER } from '../world/regions.js';
+import { installAgent } from './agent.js';
+import { KEY as MISSIONS_KEY } from './missions.js';
 
 const STEP = 1 / 60;
 
@@ -16,6 +21,7 @@ export class Game {
     Object.assign(this, { canvas, config, api, ui, audio, input, createCanvas, seed, sprites, wardenSprites, algolSprites });
     this.ctx = canvas.getContext('2d');
     this.mode = 'title'; this.level = null; this.progress = null; this.pendingProgress = null;
+    this.agentMode = 0;   // 0 = human plays, 1 = smart boss, 2 = bot plays / human is the boss (agent.js)
     this.acc = 0; this.last = null; this.hud = new Hud();
     this.host = {
       openPuzzle: (id) => this.openPuzzle(id),
@@ -28,6 +34,7 @@ export class Game {
       finalDeath: (token) => this.api.finalDeath(token).then((r) => { this.progress = r.progress; return r.progress; }),
       showRegionComplete: (rid) => this.showRegionComplete(rid),
       showEnding: (kind) => this.showEnding(kind),
+      rebuildWorld: (c0, c1) => { if (this.world) this.world.rebuildCols(c0, c1); },   // map tiles changed (cellar tunnel): repaint only those chunks
     };
   }
 
@@ -39,32 +46,44 @@ export class Game {
     if (!loads.length) return;
     await Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 6000))]);
   }
-  async newGame() { await this.spritesReady(); const r = await this.api.newGame(); this.begin(r.progress); }
+  async newGame(agentMode = 0) {
+    if (this._starting) return;                                     // double-tap on New Game must not start two runs
+    this._starting = true; this.agentMode = agentMode;
+    try { await this.spritesReady(); try { globalThis.localStorage.removeItem(MISSIONS_KEY); } catch (e) { /* private mode */ } const r = await this.api.newGame(); this.begin(r.progress); }
+    finally { this._starting = false; }
+  }
   async continueGame() {
-    await this.spritesReady();
-    const s = await this.api.state();
-    if (!s.exists) return this.newGame();
-    this.begin(s.progress);
+    if (this._starting) return;
+    this._starting = true; this.agentMode = 0;
+    try {
+      await this.spritesReady();
+      const s = await this.api.state();
+      if (!s.exists) { const r = await this.api.newGame(); this.begin(r.progress); }
+      else this.begin(s.progress);
+    } finally { this._starting = false; }
   }
   regionOf(progress) { const cp = this.config.checkpoints[progress.checkpoint]; return cp ? cp.region : 'caesar'; }
-  begin(progress, regionId) {
+  begin(progress, regionId, waited = false) {
     regionId = regionId || this.regionOf(progress);
-    if (!WorldRenderer.artLoaded(regionId) && !this._artWait) {          // painted art for this zone is not downloaded yet: wait for it, then start
-      this._artWait = true;
+    if (!waited && !WorldRenderer.artLoaded(regionId)) {                 // painted art for this zone is not downloaded yet: wait once (max 12 s), then start anyway
+      if (this._artWait) return;                                          // a second tap while waiting must not start a second level
+      this._artWait = true; this.ui.setBusy(true);
       const loads = [WorldRenderer.preload(regionId), WorldRenderer.preloadClips()]; if (regionId === 'multiplicative') { loads.push(WorldRenderer.preloadEmber()); if (this.algolSprites) loads.push(this.algolSprites.load()); }
-      Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 12000))]).then(() => { this._artWait = false; this.begin(progress, regionId); });
+      Promise.race([Promise.all(loads), new Promise((r) => setTimeout(r, 12000))]).then(() => { this._artWait = false; this.ui.setBusy(false); this.begin(progress, regionId, true); });
       return;
     }
     this.progress = progress;
     this.level = new Level({ config: this.config, progress, audio: this.audio, host: this.host, seed: this.seed, regionId });
+    if (this.agentMode) installAgent(this.level, this.agentMode, this);   // agent.js: bot player / smart boss / human boss
     this.world = new WorldRenderer(this.level, this.createCanvas);
+    this.lighting = new Lighting(this.world); this.juice = new HeroJuice(); fx.reset();
     this.hud = new Hud();
     this.setMode('play'); this.ui.hideAll();
     if (regionId === 'final' && progress.ending) this.showEnding(progress.ending);
     if (this.sprites && this.sprites.failed) this.level.toast('Knight sprites failed to load \u2014 showing the fallback knight (check the console).', 6, 'hint');
   }
   setMode(m) { this.mode = m; this.input.clearAll(); this.input.preventDefaults = m === 'play'; }
-  quitToTitle() { this.level = null; this.audio.setMood('none'); this.setMode('title'); this.ui.showTitle(); }
+  quitToTitle() { fx.reset(); this.level = null; this.agentMode = 0; this.audio.setMood('none'); this.setMode('title'); this.ui.showTitle(); }
 
   pause() { this.setMode('paused'); this.ui.showPause(this.level.progress); }
   resume() { this.ui.hidePause(); this.setMode('play'); }
@@ -157,11 +176,18 @@ export class Game {
         if (this.level.dialogue) { this.level.update(dt, inp, true); break; }   // an active scene owns the keys (Esc skips)
         if (this.level.mapOpen) { this.level.update(dt, inp, true); break; }
         if (inp.consume('pause')) { this.pause(); break; }
+        if (fx.frozen(dt)) break;                                              // hit-stop: a few frames of stillness after an impact
         this.level.update(dt, inp, true);
         break;
       case 'paused': if (inp.consume('pause')) this.resume(); break;
-      case 'puzzle': if (inp.consume('pause')) this.ui.closePuzzle(); break;
-      case 'dialog': if (inp.consume('pause') || inp.consume('interact')) this.ui.closeDialog(); break;
+      case 'puzzle':
+        if (inp.consume('pause')) this.ui.closePuzzle();
+        if (this.agentMode === 2 && this.level && this.level.bot) this.level.bot.update(dt, inp, this);   // the bot answers the gate puzzle itself
+        break;
+      case 'dialog':
+        if (inp.consume('pause') || inp.consume('interact')) this.ui.closeDialog();
+        if (this.agentMode === 2 && this.level && this.level.bot) this.level.bot.update(dt, inp, this);   // the bot reads and closes dialogs
+        break;
       default: inp.clearAll(); break;
     }
     this.audio.update();
@@ -190,11 +216,12 @@ export class Game {
   draw(dt = STEP) {
     const ctx = this.ctx, L = this.level;
     const sc = view.s;
-    ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = view.q;
     if (!L) { ctx.fillStyle = C.ink; ctx.fillRect(0, 0, view.w, 540); return; }
     const cam = L.camera.offset(), t = L.time, p = L.player;
     this.world.drawBackground(ctx, cam, t);
     this.world.drawMidground(ctx, cam);
+    this.lighting.drawFog(ctx, cam, t, false);
     for (const ch of this.world.layer.chunks) {
       const a = Math.max(cam.x, ch.x0), b = Math.min(cam.x + view.w, ch.x0 + ch.w);
       if (b > a) ctx.drawImage(ch.cv, (a - ch.x0) * sc, cam.y * sc, (b - a) * sc, 540 * sc, a - cam.x, 0, b - a, 540);
@@ -203,14 +230,20 @@ export class Game {
     this.world.drawDecor(ctx, t);
     this.world.drawObjects(ctx, t);
     this.world.drawStrike(ctx, L.strike, t);
+    this.lighting.drawShadows(ctx, L);
     this.world.drawEnemies(ctx, t);
     drawBossTelegraphs(ctx, L.boss, t);
     drawBoss(ctx, L.boss, t, L.boss.cfg.look === 'multiplicative' ? this.algolSprites : this.wardenSprites);
+    this.juice.update(p, this.config.player.sword, dt); this.juice.dust(L, p);
+    ctx.save(); this.juice.apply(ctx, p);                                  // squash and stretch around his feet
     if (this.sprites && this.sprites.ready) this.sprites.draw(ctx, p, this.config.player.sword);
     else drawKnight(ctx, p, this.config.player.sword);
+    ctx.restore();
     L.particles.draw(ctx);
     ctx.restore();
     this.world.drawForeground(ctx, cam);
+    this.lighting.drawFog(ctx, cam, t, true);
+    this.lighting.draw(ctx, L, cam, t);
     ctx.drawImage(this.world.vignette, 0, 0, view.w, 540);
     this.hud.draw(ctx, L, cam, dt);
     L.drawDialogue(ctx);

@@ -1,5 +1,6 @@
 // Thin client for the Django JSON API. Only things that need server validation go through here;
 // movement and combat never do.
+import { BASE, url } from '../engine/paths.js';
 export class ApiError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
 }
@@ -14,11 +15,11 @@ export class Api {
   constructor(fetchImpl = (...a) => fetch(...a), getCsrf = () => readCookie('csrftoken')) {
     this.fetch = fetchImpl; this.getCsrf = getCsrf;
   }
-  async call(url, method = 'GET', body) {
+  async call(path, method = 'GET', body) {
     let res;
     try {
-      res = await this.fetch(url, {
-        method, credentials: 'same-origin',
+      res = await this.fetch(url(path), {
+        method, credentials: BASE ? 'include' : 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCsrf() },
         body: method === 'GET' ? undefined : JSON.stringify(body || {}),
       });

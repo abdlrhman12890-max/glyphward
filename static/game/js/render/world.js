@@ -3,11 +3,20 @@ import { C, FONT, glow, hash } from './palette.js';
 import { FLOOR_Y, GROUND_ROW } from '../world/region1.js';
 import { THEMES } from './themes.js';
 import { view } from '../engine/view.js';
+import { url } from '../engine/paths.js';
+import { zoneOf } from './lighting.js';
+import { ease, clamp01 } from '../engine/fx.js';
 
 const TAU = Math.PI * 2;
+// Hit flash: instead of ctx.filter (slow on phones, and it hitches exactly when you land a blow), brighten with additive redraws.
+function drawFlash(ctx, flash, ...a) {
+  ctx.drawImage(...a);
+  if (!flash) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(...a); ctx.globalAlpha *= 0.6; ctx.drawImage(...a); ctx.restore();
+}
 const VIEW_H = 540;
 
-const ART_DIRS = { caesar: '/static/game/art/z1/', multiplicative: '/static/game/art/z2/' };
+const ART_DIRS = { caesar: url('/static/game/art/z1/'), multiplicative: url('/static/game/art/z2/') };
 const ART_EXTRA = { multiplicative: ['vent.png', 'tile.jpg'] };
 const PAINTED = ['caesar', 'multiplicative'];
 const ART_FILES = ['far.jpg', 'arena_far.jpg', 'mid.png', 'mid_b.png', 'mid_c.png', 'floor.png', 'fore.png', 'brazier.png', 'banner.png', 'obelisk.png', 'rubble.png', 'gate_door.png', 'sign.png', 'ring_dial.png', 'tablet.png'];
@@ -40,7 +49,7 @@ export class WorldRenderer {
   static preloadEmber() {
     if (WorldRenderer._ember) return WorldRenderer._ember;
     if (typeof Image === 'undefined') return (WorldRenderer._ember = Promise.resolve(null));
-    const base = '/static/game/sprites/ember/';
+    const base = url('/static/game/sprites/ember/');
     WorldRenderer._ember = fetch(base + 'ember.json' + (window.__BUILD ? '?v=' + window.__BUILD : '')).then((r) => r.json()).then((man) => Promise.all(Object.keys(man.frames).map((k) => new Promise((res, rej) => {
       const im = new Image(); im.onload = () => res([k, im]); im.onerror = () => rej(new Error(k)); im.src = base + k + '.webp' + (window.__BUILD ? '?v=' + window.__BUILD : '');
     }))).then((e) => { WorldRenderer._emberDone = { man, img: Object.fromEntries(e) }; return WorldRenderer._emberDone; })).catch(() => null);
@@ -51,7 +60,7 @@ export class WorldRenderer {
   static preloadClips() {
     if (WorldRenderer._clips) return WorldRenderer._clips;
     if (typeof Image === 'undefined') return (WorldRenderer._clips = Promise.resolve(null));
-    const base = '/static/game/sprites/clips/', v = window.__BUILD ? '?v=' + window.__BUILD : '';
+    const base = url('/static/game/sprites/clips/'), v = window.__BUILD ? '?v=' + window.__BUILD : '';
     WorldRenderer._clips = fetch(base + 'clips.json' + v).then((r) => r.json()).then((man) => Promise.all(Object.keys(man).map((k) => new Promise((res) => {
       const im = new Image(); im.onload = () => res([k, im]); im.onerror = () => res([k, null]); im.src = base + k + '.webp' + v;
     }))).then((e) => { WorldRenderer._clipsDone = { man, img: Object.fromEntries(e) }; return WorldRenderer._clipsDone; })).catch(() => null);
@@ -61,8 +70,7 @@ export class WorldRenderer {
   drawClip(ctx, id, i, S, flash) {
     const C = WorldRenderer._clipsDone; if (!C || !C.img[id]) return false;
     const m = C.man[id], k = Math.max(0, Math.min(m.n - 1, Math.floor(i)));
-    if (flash && 'filter' in ctx) ctx.filter = 'brightness(2.6)';
-    ctx.drawImage(C.img[id], k * m.w, 0, m.w, m.h, -m.w * S / 2, m.pin === 'feet' ? -m.h * S : -m.h * S / 2, m.w * S, m.h * S);
+    drawFlash(ctx, flash, C.img[id], k * m.w, 0, m.w, m.h, -m.w * S / 2, m.pin === 'feet' ? -m.h * S : -m.h * S / 2, m.w * S, m.h * S);
     return true;
   }
   // Picks the clip frame for an enemy from its state. Returns false when clips are not loaded (caller falls back).
@@ -81,7 +89,7 @@ export class WorldRenderer {
       const RS = 0.40;                                                   // bigger than before: the blade has to read on a phone
       if (st === 'dying') {                                              // real generated death: the core dies, the legs buckle, it falls flat on its back
         const m = C.man.robot_death;
-        if (!m) return false;
+        if (!m) { ctx.restore(); return false; }
         const t = e.dyingT || 0;
         ctx.globalAlpha = 0.38; ctx.fillStyle = '#08041a';               // dark bed under the wreck: a flat dark corpse on a dark floor reads as nothing on a phone
         ctx.beginPath(); ctx.ellipse(0, -3, 52, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
@@ -96,7 +104,7 @@ export class WorldRenderer {
       ctx.translate(0, e.h / 2); ctx.scale(d, 1);
       if (st === 'dying') {                                             // real generated death: the shell cracks, it flips onto its back
         const m = C.man.crawler_death;
-        if (!m) return false;
+        if (!m) { ctx.restore(); return false; }
         const t = e.dyingT || 0;
         ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - 1.35) / 0.6);
         ok = this.drawClip(ctx, 'crawler_death', Math.min(m.n - 1, Math.floor(Math.min(1, t / 0.90) * (m.n - 1) + 0.0001)), 0.24, fl);
@@ -109,7 +117,7 @@ export class WorldRenderer {
       ctx.translate(0, e.h / 2); ctx.scale(d, 1);
       if (st === 'dying') {                                             // real generated death: the veins flare, the shell cracks, the glow dies to an ember
         const m = C.man.ember_death;
-        if (!m) return false;
+        if (!m) { ctx.restore(); return false; }
         const t = e.dyingT || 0;
         ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - 1.35) / 0.6);
         ok = this.drawClip(ctx, 'ember_death', Math.min(m.n - 1, Math.floor(Math.min(1, t / 0.90) * (m.n - 1) + 0.0001)), 0.38, fl);
@@ -123,7 +131,7 @@ export class WorldRenderer {
       ctx.scale(dd, 1);
       if (st === 'dying') {                                             // real generated death: the wings tear, it folds up and drops as a bundle
         const m = C.man.bat_death;
-        if (!m) return false;
+        if (!m) { ctx.restore(); return false; }
         const t = e.dyingT || 0;
         ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - 1.35) / 0.6);
         ok = this.drawClip(ctx, 'bat_death', Math.min(m.n - 1, Math.floor(Math.min(1, t / 0.90) * (m.n - 1) + 0.0001)), 0.34, fl);
@@ -136,7 +144,7 @@ export class WorldRenderer {
       ctx.scale(e.dir || 1, 1);
       if (st === 'dying') {                                             // real generated death: the eye goes dark, the crystal cracks and drops in shards
         const m = C.man.floater_death;
-        if (!m) return false;
+        if (!m) { ctx.restore(); return false; }
         const t = e.dyingT || 0;
         ctx.globalAlpha = Math.max(0, 1 - Math.max(0, t - 1.35) / 0.6);
         ok = this.drawClip(ctx, 'floater_death', Math.min(m.n - 1, Math.floor(Math.min(1, t / 0.90) * (m.n - 1) + 0.0001)), 0.30, fl);
@@ -150,11 +158,20 @@ export class WorldRenderer {
     return ok;
   }
 
+  // A dark, desaturated copy of an image, made once (the wrecked robot is drawn every frame).
+  dimmed(im) {
+    if (this._dim && this._dim.src === im) return this._dim.cv;
+    const cv = this.createCanvas(im.width, im.height), g = cv.getContext('2d');
+    if ('filter' in g) { g.filter = 'brightness(0.42) saturate(0.35)'; g.drawImage(im, 0, 0); g.filter = 'none'; }
+    else { g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(12,10,22,0.62)'; g.fillRect(0, 0, im.width, im.height); }
+    this._dim = { src: im, cv }; return cv;
+  }
+
   // Painted robot enemy frames (sprites/robot). Falls back to the procedural drawing if they fail.
   static preloadRobot() {
     if (WorldRenderer._robot) return WorldRenderer._robot;
     if (typeof Image === 'undefined') return (WorldRenderer._robot = Promise.resolve(null));
-    const base = '/static/game/sprites/robot/';
+    const base = url('/static/game/sprites/robot/');
     WorldRenderer._robot = fetch(base + 'robot.json').then((r) => r.json()).then((man) => Promise.all(Object.keys(man.frames).map((k) => new Promise((res, rej) => {
       const im = new Image(); im.onload = () => res([k, im]); im.onerror = () => rej(new Error(k)); im.src = base + k + '.webp' + (window.__BUILD ? '?v=' + window.__BUILD : '');
     }))).then((e) => { WorldRenderer._robotDone = { man, img: Object.fromEntries(e) }; return WorldRenderer._robotDone; })).catch(() => null);
@@ -174,7 +191,8 @@ export class WorldRenderer {
     const sc = view.s, cv = this.createCanvas(Math.round(view.w * sc), Math.round(VIEW_H * sc)), g = cv.getContext('2d');
     if (sc !== 1) g.scale(sc, sc);
     const rg = g.createRadialGradient(view.w / 2, VIEW_H / 2, 200, view.w / 2, VIEW_H / 2, 620);
-    rg.addColorStop(0, 'rgba(3,5,12,0)'); rg.addColorStop(1, 'rgba(3,5,12,0.72)');
+    const vc = zoneOf(this.level.theme).vig;                              // each zone's vignette is tinted with its own darkest colour
+    rg.addColorStop(0, `rgba(${vc},0)`); rg.addColorStop(1, `rgba(${vc},0.74)`);
     g.fillStyle = rg; g.fillRect(0, 0, view.w, VIEW_H);
     return cv;
   }
@@ -182,16 +200,23 @@ export class WorldRenderer {
   // Tiles never change shape (gate/barrier are drawn dynamically), so render them once.
   // The pre-rendered level is split into 1024-px wide chunks: one canvas covering the whole level (about 7000 x 2300 backing pixels
   // at scale 2) is larger than the max texture size on many phone GPUs and then draws nothing at all.
+  buildChunk(x0) {
+    const m = this.level.map, sc = view.s, w = Math.min(1024, m.widthPx - x0);
+    const cv = this.createCanvas(Math.round(w * sc), Math.round(m.heightPx * sc)), g = cv.getContext('2d');
+    if (sc !== 1) g.scale(sc, sc);
+    g.translate(-x0, 0);
+    this.paintStatic(g, m);
+    return { x0, w, cv };
+  }
   buildStatic() {
-    const m = this.level.map, sc = view.s, CW = 1024, chunks = [];
-    for (let x0 = 0; x0 < m.widthPx; x0 += CW) {
-      const w = Math.min(CW, m.widthPx - x0), cv = this.createCanvas(Math.round(w * sc), Math.round(m.heightPx * sc)), g = cv.getContext('2d');
-      if (sc !== 1) g.scale(sc, sc);
-      g.translate(-x0, 0);
-      this.paintStatic(g, m);
-      chunks.push({ x0, w, cv });
-    }
-    return { chunks, sc };
+    const m = this.level.map, chunks = [];
+    for (let x0 = 0; x0 < m.widthPx; x0 += 1024) chunks.push(this.buildChunk(x0));
+    return { chunks, sc: view.s };
+  }
+  // A rare map change (tunnel opened) repaints only the chunks that cover those tile columns.
+  rebuildCols(c0, c1) {
+    const a = c0 * TILE, b = (c1 + 1) * TILE, ch = this.layer.chunks;
+    for (let i = 0; i < ch.length; i++) if (ch[i].x0 < b && ch[i].x0 + ch[i].w > a) ch[i] = this.buildChunk(ch[i].x0);
   }
 
   paintStatic(g, m) {
@@ -222,6 +247,7 @@ export class WorldRenderer {
       }
     }
     // arena floor: ten numbered notches (0-9), each 96 px = one "step" of the Warden's shift
+    this.paintPits(g, m);
     if (this.art) this.paintArtFloor(g, m);
     // arena floor: ten numbered notches (0-9), each 96 px = one "step" of the Warden's shift
     const a = this.level.arena;
@@ -247,7 +273,105 @@ export class WorldRenderer {
     }
   }
 
-  // Painted flagstone strip replaces the procedural ground rows; pits stay open.
+  // Pits and shafts read as brickwork with real depth in every theme: courses with staggered joints, a shadowed
+  // near wall and a warm lip where the floor breaks. Ledge, rung, gate and wall tiles are left to the tile pass so
+  // nothing the knight stands on is painted over.
+  paintPits(g, m) {
+    const rc0 = this.th.room || {};
+    const line = rc0.line || 'rgba(70,80,120,0.34)';
+    const runs = [];
+    for (let c = 0; c < m.cols; c++) {
+      if (m.get(c, GROUND_ROW) === T.SOLID) continue;
+      const start = c;
+      while (c < m.cols && m.get(c, GROUND_ROW) !== T.SOLID) c++;
+      runs.push([start, c - 1]);
+    }
+    for (const run of runs) {
+      const c0 = run[0], c1 = run[1], x0 = c0 * TILE, x1 = (c1 + 1) * TILE, w = x1 - x0;
+      let depth = 1;
+      for (let r = 0; r < 12; r++) {
+        let any = false;
+        for (let cc = c0; cc <= c1; cc++) if (m.get(cc, GROUND_ROW + r) !== T.SOLID) { any = true; break; }
+        if (!any) break;
+        depth = r + 1;
+      }
+      const dh = depth * TILE;
+      g.save();
+      g.beginPath();
+      for (let cc = c0; cc <= c1; cc++) for (let r = 0; r < depth; r++) if (m.get(cc, GROUND_ROW + r) === T.AIR) g.rect(cc * TILE, FLOOR_Y + r * TILE, TILE, TILE);
+      g.clip();
+      const dg = g.createLinearGradient(0, FLOOR_Y, 0, FLOOR_Y + dh);
+      dg.addColorStop(0, rc0.a || '#0b0a18'); dg.addColorStop(0.5, rc0.b || '#13162a'); dg.addColorStop(1, rc0.a || '#0b0a18');
+      g.fillStyle = dg; g.fillRect(x0, FLOOR_Y, w, dh);
+      const tex = this.art && this.art.tile;
+      if (tex) {
+        // the region's own masonry, darkened course by course, so a shaft reads as the same stone going down
+        for (let y = FLOOR_Y, r = 0; y < FLOOR_Y + dh; y += TILE, r++) {
+          for (let x = x0 - (r % 2) * 16; x < x1; x += TILE) {
+            const dx = Math.max(x0, x), dw = Math.min(x + TILE, x1) - dx;
+            const dhh = Math.min(TILE, FLOOR_Y + dh - y);
+            if (dw <= 0 || dhh <= 0) continue;
+            const sx2 = ((r * 5 + Math.round(x / TILE) * 3) % 8) * 28, sy2 = ((r * 3 + Math.round(x / TILE) * 7) % 8) * 28;
+            g.globalAlpha = Math.max(0.62, 1 - r * 0.1);
+            g.drawImage(tex, sx2, sy2, 28, 28, dx, y, dw, dhh);
+          }
+        }
+        g.globalAlpha = 1;
+        // a mortar course over every texture seam, so the 32 px slices read as laid stone instead of a pasted strip
+        for (let y = FLOOR_Y + TILE, r = 1; y < FLOOR_Y + dh; y += TILE, r++) {
+          g.globalAlpha = Math.max(0.3, 0.85 - r * 0.1);
+          g.strokeStyle = line; g.lineWidth = 1;
+          g.beginPath(); g.moveTo(x0, y + 0.5); g.lineTo(x1, y + 0.5); g.stroke();
+          g.strokeStyle = 'rgba(0,0,0,0.4)';
+          g.beginPath(); g.moveTo(x0, y + 1.5); g.lineTo(x1, y + 1.5); g.stroke();
+          g.globalAlpha = 1;
+        }
+      } else {
+        // brick courses: 16 px high, joints staggered half a brick each course, fading only a little with depth
+        const BR = 16, BW = 32;
+        for (let y = FLOOR_Y, r = 0; y < FLOOR_Y + dh; y += BR, r++) {
+          for (let x = x0 - (r % 2) * (BW / 2); x < x1; x += BW) {
+            const bx = Math.max(x, x0), bw = Math.min(x + BW, x1) - bx;
+            if (bw <= 0) continue;
+            g.globalAlpha = Math.max(0.55, 1 - r * 0.06);
+            g.fillStyle = hash(r * 3 + 1, Math.round(bx / 8)) > 0.5 ? (rc0.b || '#13162a') : (rc0.a || '#0b0a18');
+            g.fillRect(bx, y, bw, BR);
+            g.globalAlpha = 1;
+            g.strokeStyle = line; g.lineWidth = 1;
+            const jx = Math.min(x1, Math.max(x0, x)) + 0.5;
+            g.beginPath(); g.moveTo(jx, y + 1); g.lineTo(jx, y + BR); g.stroke();
+          }
+          g.strokeStyle = line; g.lineWidth = 1;
+          g.beginPath(); g.moveTo(x0, y + 0.5); g.lineTo(x1, y + 0.5); g.stroke();
+          g.strokeStyle = 'rgba(0,0,0,0.5)';
+          g.beginPath(); g.moveTo(x0, y + 1.5); g.lineTo(x1, y + 1.5); g.stroke();
+        }
+      }
+      const vg = g.createLinearGradient(x0, 0, x1, 0);
+      vg.addColorStop(0, 'rgba(0,0,0,0.5)'); vg.addColorStop(0.16, 'rgba(0,0,0,0.08)');
+      vg.addColorStop(0.84, 'rgba(0,0,0,0.08)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+      g.fillStyle = vg; g.fillRect(x0, FLOOR_Y, w, dh);
+      // the shaft falls away into darkness: a bottom fade plus shadowed side walls so it reads as an opening, not a panel
+      const fg = g.createLinearGradient(0, FLOOR_Y, 0, FLOOR_Y + dh);
+      fg.addColorStop(0, 'rgba(0,0,0,0.18)'); fg.addColorStop(0.5, 'rgba(0,0,0,0.34)'); fg.addColorStop(1, 'rgba(0,0,0,0.64)');
+      g.fillStyle = fg; g.fillRect(x0, FLOOR_Y, w, dh);
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(x0, FLOOR_Y, 5, dh); g.fillRect(x1 - 5, FLOOR_Y, 5, dh);
+      const lg = g.createLinearGradient(0, FLOOR_Y, 0, FLOOR_Y + 30);
+      lg.addColorStop(0, rc0.glow || 'rgba(79,214,200,0.16)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = lg; g.fillRect(x0, FLOOR_Y, w, 30);
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(x0, FLOOR_Y + 3, w, 4);
+      g.globalAlpha = 0.6; g.fillStyle = this.th.trim; g.fillRect(x0, FLOOR_Y, w, 2); g.globalAlpha = 1;
+      g.restore();
+      // the tile under the shaft kept its bronze inlay, which reads as a bright bar inside a pit: darken it
+      for (let cc = c0; cc <= c1; cc++) {
+        let last = GROUND_ROW - 1;
+        for (let r = 0; r < depth; r++) if (m.get(cc, GROUND_ROW + r) === T.AIR) last = GROUND_ROW + r;
+        if (last >= GROUND_ROW && m.get(cc, last + 1) === T.SOLID) { g.fillStyle = '#05040a'; g.fillRect(cc * TILE, (last + 1) * TILE, TILE, 5); }
+      }
+    }
+  }
+
+  // Painted flagstone strip replaces the procedural ground rows.
   paintArtFloor(g, m) {
     const fl = this.art.floor, h = TILE * 3;
     g.fillStyle = '#0b0817'; for (let c = 0; c < m.cols; c++) if (m.get(c, GROUND_ROW) === T.SOLID) g.fillRect(c * TILE, FLOOR_Y, TILE, h);
@@ -310,8 +434,9 @@ export class WorldRenderer {
   }
 
   // world-anchored props (braziers, banners, obelisks, rubble)
-  drawDecor(ctx, time) {
-    if (!this.art) return;
+  // World-anchored decor placements. Static for the whole level, so it is built once and also feeds the lighting pass.
+  decorList() {
+    if (this._decor) return this._decor;
     const items = [
       ['obelisk', 6, 190], ['banner', 21, 205], ['brazier', 26, 110], ['rubble', 37, 70],
       ['brazier', 47, 110], ['banner', 53, 205], ['obelisk', 70, 190], ['brazier', 76, 110],
@@ -325,6 +450,16 @@ export class WorldRenderer {
     }
     const a = this.level.arena;
     items.push(['brazier', Math.floor((a.x0 - 90) / TILE), 115], ['brazier', Math.floor((a.x0 + a.width + 60) / TILE), 115]);
+    return (this._decor = items);
+  }
+  brazierLights() {
+    if (!this.art) return [];
+    if (!this._braz) this._braz = this.decorList().filter((d) => d[0] === 'brazier').map(([, col, h, frow]) => ({ x: col * TILE + 16, y: (frow || GROUND_ROW) * TILE - h * 0.72, r: 150 }));
+    return this._braz;
+  }
+  drawDecor(ctx, time) {
+    if (!this.art) return;
+    const items = this.decorList();
     for (const [name, col, h, frow] of items) {
       const im = this.art[name], w = im.width * h / im.height, x = col * TILE + 16, fy = (frow || GROUND_ROW) * TILE;
       if (name === 'brazier') glow(ctx, x, fy - h * 0.72, 46 + Math.sin(time * 5 + col) * 6, this.level.theme === 'multiplicative' ? '#ff9a3c' : C.teal, 0.4);
@@ -483,7 +618,20 @@ export class WorldRenderer {
       ctx.restore();
     }
     this.drawGateLinks(ctx, time);
+    this.drawLockGates(ctx, time);
     this.drawBarrier(ctx, time);
+  }
+
+  // Tile gates that are not part of a puzzle (the cellar lock and the cellar door). They block movement, so they must be visible.
+  drawLockGates(ctx, time) {
+    for (const g of (this.level.lockGates || [])) {
+      const x = g.c0 * TILE, y = g.r0 * TILE, w = (g.c1 - g.c0 + 1) * TILE, h = (g.r1 - g.r0 + 1) * TILE;
+      ctx.fillStyle = '#120d1a'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = this.th.trimDark;
+      for (let bx = x + 4; bx < x + w - 2; bx += 12) ctx.fillRect(bx, y, 5, h);                 // iron bars
+      ctx.fillStyle = this.th.trim; ctx.fillRect(x, y, w, 3); ctx.fillRect(x, y + h - 3, w, 3);
+      ctx.fillStyle = `rgba(255,77,122,${0.25 + 0.1 * Math.sin(time * 6)})`; ctx.fillRect(x, y + h / 2 - 1, w, 2);
+    }
   }
 
   drawCheckpoint(ctx, o, time, active) {
@@ -757,9 +905,7 @@ export class WorldRenderer {
         glow(ctx, 0, -18, 26, '#7fe0d0', 0.22 + 0.12 * Math.sin(time * 5));   // fixed: soft teal heartbeat
       } else {
         ctx.translate(8, -8); ctx.rotate(-1.52);                                // broken: flat on its back on the floor
-        if ('filter' in ctx) ctx.filter = 'brightness(0.42) saturate(0.35)';    // powered down
-        ctx.drawImage(im, -fr.px * S, -fr.py * S, fr.w * S, fr.h * S);
-        ctx.filter = 'none';
+        ctx.drawImage(this.dimmed(im), -fr.px * S, -fr.py * S, fr.w * S, fr.h * S);   // powered down (cached, dimmed once)
         ctx.restore();
         const sx = 8 + Math.sin(time * 7) * 2;                                  // loose spark off the shell
         if (Math.sin(time * 3.7) > 0.35) glow(ctx, sx + 4, -16, 18, '#ffd98a', 0.7);
@@ -862,8 +1008,7 @@ export class WorldRenderer {
       ctx.translate(0, e.h / 2);                         // feet at y = 0
       glow(ctx, 0, -22, 34, st === 'wind' || st === 'lunge' ? '#ffd27a' : '#d9a64a', st === 'wind' || st === 'lunge' ? 0.3 : 0.1);
       ctx.scale(d, 1);
-      if (e.flash > 0 && 'filter' in ctx) ctx.filter = 'brightness(2.6)';
-      ctx.drawImage(im, -fr.px * S, -fr.py * S, fr.w * S, fr.h * S);
+      drawFlash(ctx, e.flash > 0, im, -fr.px * S, -fr.py * S, fr.w * S, fr.h * S);
       return;
     }
     const f = e.flash > 0, d = e.dir || 1, st = e.state;
@@ -943,9 +1088,8 @@ export class WorldRenderer {
     }
     const fr = E.man.frames[name], im = E.img[name];
     ctx.scale(-d, 1);                                         // sheets face left
-    if (flash && 'filter' in ctx) ctx.filter = 'brightness(2.6)';
-    if (e.type === 'ember') ctx.drawImage(im, -fr.px * S, -fr.py * S, fr.w * S, fr.h * S);
-    else ctx.drawImage(im, -fr.w * S / 2, -fr.h * S / 2, fr.w * S, fr.h * S);
+    if (e.type === 'ember') drawFlash(ctx, flash, im, -fr.px * S, -fr.py * S, fr.w * S, fr.h * S);
+    else drawFlash(ctx, flash, im, -fr.w * S / 2, -fr.h * S / 2, fr.w * S, fr.h * S);
     return true;
   }
 
@@ -969,6 +1113,7 @@ export class WorldRenderer {
     for (const e of this.level.enemies) {
       ctx.save(); ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
       const f = e.flash > 0;
+      if (f) { const k = ease.outQuad(clamp01(e.flash / 0.15)), fy = e.h / 2; ctx.translate(0, fy); ctx.scale(1 + 0.10 * k, 1 - 0.09 * k); ctx.translate(0, -fy); }   // hit squash, eased out
       if (this.drawEnemyClip(ctx, e)) { ctx.restore(); continue; }
       if (e.type === 'robot') { this.drawRobot(ctx, e, time); ctx.restore(); continue; }
       if ((e.type === 'ember' || e.type === 'bat') && this.drawEmber(ctx, e, time)) { ctx.restore(); continue; }
@@ -988,3 +1133,6 @@ export class WorldRenderer {
     }
   }
 }
+
+
+

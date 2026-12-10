@@ -13,9 +13,11 @@ const LAYOUT = [
   { a: 'interact', label: 'Use', pos: ['r', 2, 38], s: 14, cls: 'use' },
   { a: 'reflect', label: '\u27F2', pos: ['r', 36, 17], s: 14, sub: 'reflect' },
   { a: 'help', label: '?', pos: ['r', 18, 38], s: 10, sub: 'clue' },
-  { a: 'unstick', label: '\u21BA', pos: ['c', -12, 1.5], s: 10, cls: 'sq', sub: 'unstick' },
-  { a: 'map', label: '\u25A6', pos: ['c', 0, 1.5], s: 10, cls: 'sq', sub: 'map' },
-  { a: 'pause', label: '\u2161', pos: ['c', 12, 1.5], s: 10, cls: 'sq', sub: 'pause' },
+  // utility cluster: stacked up the left edge above the arrow pad, clear of the centre of the screen where the
+  // knight and the enemies stand (they used to sit dead centre at the bottom and cover him)
+  { a: 'unstick', label: '\u21BA', pos: ['l', 1, 46], s: 8, cls: 'sq', sub: 'unstick' },
+  { a: 'map', label: '\u25A6', pos: ['l', 1, 37], s: 8, cls: 'sq', sub: 'map' },
+  { a: 'pause', label: '\u2161', pos: ['l', 1, 28], s: 8, cls: 'sq', sub: 'pause' },
 ];
 
 export function isTouchDevice(win = window) {
@@ -74,7 +76,7 @@ export class TouchControls {
     const g = this.game, show = g.mode === 'play' && !!g.level;
     if (show) {                                    // the interact button says what it will do right now
       const u = this.btns.get('interact'), pr = g.level.prompt, verb = pr && pr.text ? pr.text.replace(/^E\s+\u2014\s+/, '').split(' ')[0] : '';
-      if (u) { u.firstChild.nodeValue = verb || 'Use'; u.style.opacity = verb ? 1 : 0.4; u.classList.toggle('hot', !!verb); }
+      if (u) { u.firstChild.nodeValue = verb || 'Use'; u.style.opacity = verb ? 1 : 0.72; u.classList.toggle('hot', !!verb); }
       const q = this.btns.get('help'); if (q) q.style.display = g.level.strike ? '' : 'none';
     }
     { const rf = this.btns.get('reflect'); if (rf) { const L = g.level, on = !!(show && L && L.missions && L.missions.hasReflect() && L.fight && L.fight.mode === 'fight' && !L.missions.reflectUsed); rf.style.display = on ? '' : 'none'; } }
